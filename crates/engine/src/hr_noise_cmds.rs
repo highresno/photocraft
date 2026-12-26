@@ -15,15 +15,15 @@ use crate::commands::CommandSpec;
 
 pub const FRACTAL_NOISE: &str = "filter.render.hrFractalNoise";
 
-fn f(p: &Value, k: &str, d: f32) -> f32 {
+pub(crate) fn f(p: &Value, k: &str, d: f32) -> f32 {
     p.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).map_or(d, |v| v as f32)
 }
 
-fn s<'a>(p: &'a Value, k: &str, d: &'a str) -> &'a str {
+pub(crate) fn s<'a>(p: &'a Value, k: &str, d: &'a str) -> &'a str {
     p.get(k).and_then(Value::as_str).unwrap_or(d)
 }
 
-fn b(p: &Value, k: &str, d: bool) -> bool {
+pub(crate) fn b(p: &Value, k: &str, d: bool) -> bool {
     p.get(k).and_then(Value::as_bool).unwrap_or(d)
 }
 
@@ -33,7 +33,7 @@ pub fn animates(command: &str, p: &Value) -> bool {
 }
 
 /// `[r, g, b]` (0–1) or `#rrggbb`.
-fn colour(v: &Value) -> Option<[f32; 3]> {
+pub(crate) fn colour(v: &Value) -> Option<[f32; 3]> {
     match v {
         Value::Array(a) if a.len() >= 3 => {
             let c = |j: usize| a.get(j).and_then(Value::as_f64).map(|v| v as f32);
@@ -49,7 +49,7 @@ fn colour(v: &Value) -> Option<[f32; 3]> {
 
 /// The gradient's stops (`gradient.stops`, as Gradient Map's: `[[location, colour], …]`); at most
 /// 64, unreadable ones left out.
-fn stops(g: &Value) -> Vec<(f32, [f32; 3])> {
+pub(crate) fn stops(g: &Value) -> Vec<(f32, [f32; 3])> {
     let Some(a) = g.get("stops").and_then(Value::as_array) else { return Vec::new() };
     a.iter()
         .take(64)

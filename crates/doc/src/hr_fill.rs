@@ -13,7 +13,7 @@ use crate::{Layer, LayerContent, STYLE_STAGE, SmartFilter, is_vector_filter};
 
 /// Live filters that add light on top of the picture: at low Fill their light stays.
 /// fork(pixel-effects): both Lens Flares, ours (`hrLensFlare`) and the classic one; Light Leak, Bokeh, Dust.
-pub const FILL_FREE_LIGHTS: [&str; 8] = [
+pub const FILL_FREE_LIGHTS: [&str; 9] = [
     "filter.stylize.hrSmartGlow",
     "filter.render.hrRimLight",
     "filter.render.hrVolumetricLight",
@@ -23,6 +23,8 @@ pub const FILL_FREE_LIGHTS: [&str; 8] = [
     "filter.render.hrLightLeak",
     "filter.render.hrBokeh",
     "filter.render.hrDust",
+    // fork(pixel-effects): the sides, not a light, but they stay too (UPSTREAM.md › Extrude)
+    crate::EXTRUDE_STAGE,
 ];
 
 /// Whether stage `f` stays at full strength when Fill goes down: a layer effect drawn in pixels, or

@@ -53,6 +53,7 @@ const MOVES: &[(&str, &str)] = &[
     ("filter.render.hrLightLeak", "Light"),
     ("filter.render.hrBokeh", "Light"),
     ("filter.render.hrDust", "Light"),
+    ("filter.stylize.hrExtrude", LAYER_STYLES), // fork(pixel-effects): UPSTREAM.md › Extrude
     ("filter.render.clouds", "Generate"),
     ("filter.render.differenceClouds", "Generate"),
     ("filter.render.hrFractalNoise", "Generate"), // fork(pixel-effects): UPSTREAM.md › Fractal Noise
@@ -162,6 +163,7 @@ pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
     for it in filter.iter().filter(|i| is_adjust(i)) {
         placed.push((rank(super::hr_adjust_menu::ADJUSTMENTS, &it.id), super::hr_adjust_menu::ADJUSTMENTS.into(), it.clone()));
     }
+    let mut extrude = None;
     for mut it in filter.into_iter().filter(|i| !is_adjust(i) && i.id != "---" && !REMOVED.contains(&i.id.as_str())) {
         let from = it.path.get(1).cloned().unwrap_or_default();
         let group = group_of(&it);
@@ -172,6 +174,10 @@ pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
         } else {
             top(&group)
         };
+        if it.id == photocraft_engine::hr_extrude_cmds::EXTRUDE {
+            extrude = Some(it); // it stands among the layer styles, after Stroke
+            continue;
+        }
         placed.push((rank(&group, &it.id), from, it));
     }
     for &kind in crate::layer_style::ADD_ORDER {
@@ -179,6 +185,11 @@ pub(crate) fn arrange(app: &PhotocraftApp, items: &mut Vec<MenuItem>) {
         let id = format!("layer.layerStyle.{kind}");
         let enabled = super::state::is_enabled(app, &id);
         placed.push((rank(LAYER_STYLES, &id), String::new(), row(&id, label, top(LAYER_STYLES), enabled)));
+        if kind == "stroke"
+            && let Some(it) = extrude.take()
+        {
+            placed.push((rank(LAYER_STYLES, &it.id), String::new(), it));
+        }
     }
     const BLENDING: &str = "layer.layerStyle.blendingOptions";
     placed.push((rank(LAYER_STYLES, BLENDING), "blend".into(), row(BLENDING, "Blending Options…", top(LAYER_STYLES), super::state::is_enabled(app, BLENDING))));

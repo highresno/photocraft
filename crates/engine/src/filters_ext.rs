@@ -242,6 +242,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
         None => crate::hr_looks_cmds::params_for(id, p)
             .or_else(|| crate::hr_light_cmds::params_for(id, p)) // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
             .or_else(|| crate::hr_noise_cmds::params_for(id, p)) // fork(pixel-effects): UPSTREAM.md › Fractal Noise
+            .or_else(|| crate::hr_extrude_cmds::params_for(id, p)) // fork(pixel-effects): UPSTREAM.md › Extrude
             .or_else(|| crate::gallery_cmds::params_for(id, p)),
     }
 }

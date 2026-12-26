@@ -51,6 +51,10 @@ with `"destructive": true` edits pixels.
   in Layers they show their handles on the image: every leak's centre (select, move) and the
   selected leak's ring dot (turn and size); the area's centre and rim. Drift moves every disc and speck along its own path:
   key it for floating dust. Every value can be keyframed. (UPSTREAM.md › Light Leak, Bokeh and Dust)
+- **Extrude** (Layer Styles, after Stroke): sides behind the layer's own shape, straight back or
+  toward a vanishing point; colour from the front, own or gradient; Fade; Global Light or own angle;
+  handles on the image (`panels/hr_extrude_ui.rs`). Vector sides on Vector layers: see
+  [vector-effects](vector-effects.md). To remove: the files and hooks listed there. (› Extrude)
 - **Rim Light** (Light): up to three coloured lights behind the subject, lighting its edge; the
   subject is a cut-out layer's alpha, else the Select Subject model. **Volumetric Light** (Light):
   a light with beams and haze by depth; centre handle on the image; depth from the Depth Anything
@@ -348,3 +352,5 @@ with `"destructive": true` edits pixels.
   full app test).
 - 2026-12-25: shadows/Highlights, Oil Paint, Median and Color Halftone are faster (UPSTREAM.md ›
   Fixes from the full app test).
+- 2026-12-26: Extrude (grill in thread "/-grillme"); the blocks and pyramids Extrude left the menu
+  and Search.

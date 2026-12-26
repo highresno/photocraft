@@ -40,6 +40,36 @@ asks for a round.
 
 ## Local changes
 
+### Extrude (since 2026-12-26)
+- Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md) (vector sides:
+  [docs/fork/vector-effects.md](docs/fork/vector-effects.md))
+- What: a live effect in Effects › Layer Styles, after Stroke, that puts sides behind flat text,
+  shapes and cut-outs (from the alpha) so they look solid; the front stays as it is and text stays
+  editable. **Type** Straight (Angle, Depth) or Vanishing Point (the point, Depth in % of the way,
+  Lock to Image keeps the point still when the layer moves). **Side Color** From Front (the front's
+  edge colour, Darken), Color or Gradient; **Fade** makes the back transparent (a long shadow).
+  The light follows Global Light or has its own angle; Shading 0 = flat sides. Arrow tip, point and
+  depth are dragged on the image. Every number can be keyframed. Effects above it in the list
+  include the depth (Drop Shadow, Stroke); those below get depth themselves.
+- On a Vector layer the sides are real vector shapes, all behind all fronts, sharp at any zoom, when
+  the colours are solid, nothing is see-through, there is no Fade and the layer has at most 40
+  shapes; otherwise, and on one shape inside a Vector layer, they are pixels. Text and shapes on
+  other layers are computed from the alpha again in the sharp zoomed-in view. PSD gets pixels.
+- Why: Magnus asked for a way to fake 3D on text, shapes and cut-outs (grill 2026-12-26: flat
+  front, no turning in 3D, no rounded edges; the old filter out of the menu and Search).
+- Files: `crates/algo/src/hr_looks/extrude.rs` (new; `Look::Extrude` in `hr_looks/mod.rs`),
+  `crates/engine/src/hr_extrude_cmds.rs` (new: command, params, Global Light, first size, handles'
+  start), `crates/engine/src/cmd/hr_vector_extrude.rs` (new: vector sides) with hooks in
+  `cmd/hr_vector_native.rs`, `hr_vector_fx_regen.rs`, `hr_vector_fx_cmds.rs`; `crates/doc/src/lib.rs`
+  (`EXTRUDE_STAGE`), `hr_fill.rs`; engine `filters_ext.rs`, `filters/validation.rs`,
+  `hr_looks_cmds.rs`, `cmd/hr_fx_centre.rs`, `cmd/hr_flare_follow.rs`, `cmd/hr_live_async.rs`,
+  `cmd/smart_cmds/rendering.rs` (the stage key holds the light), `hr_sharp_fx.rs`,
+  `hr_sharp_view.rs`; ui-egui `panels/hr_extrude_ui.rs` (new: form and handles), hooks in
+  `panels/hr_fx_handles.rs`, `panels/hr_fx_props.rs`, `panels/hr_noise_ui.rs` (its gradient editor),
+  `dialogs/filter_dialog.rs`, `menus/hr_effects_layout.rs`, `menus/items.rs`, `hr_labels.rs`.
+- On sync: nothing upstream owns changes behaviour. If upstream changes its Extrude filter, take it:
+  ours has its own command id. In `run_filter` and `filter_dialog::body` keep the marked lines.
+
 ### Fixes from the full app test (since 2026-12-25)
 
 The whole app was tested on 2026-12-24 (report "Testrapport og plan for hele Imagine"); Magnus

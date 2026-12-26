@@ -122,6 +122,8 @@ fn choices(id: &str) -> Option<&'static [(&'static str, &'static str)]> {
         }
         "filter.stylize.diffuse" => &[("mode", "normal|darkenOnly|lightenOnly|anisotropic")],
         "filter.stylize.extrude" => &[("type", "blocks|pyramids"), ("depthMode", "random|levelBased")],
+        // fork(pixel-effects): UPSTREAM.md › Extrude
+        crate::hr_extrude_cmds::EXTRUDE => &[("type", "straight|vanishingPoint"), ("sideColor", "fromFront|color|gradient")],
         "filter.stylize.tiles" => &[("fill", "background|foreground|inverse|unaltered")],
         "filter.stylize.traceContour" => &[("edge", "lower|upper")],
         "filter.stylize.wind" => &[("method", "wind|blast|stagger"), ("direction", "fromRight|fromLeft")],

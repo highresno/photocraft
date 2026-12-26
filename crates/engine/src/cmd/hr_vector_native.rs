@@ -6,6 +6,7 @@
 //!   (its shapes, after the vector effects), as a generated shape on top of the layer: crisp at
 //!   any zoom, and exported as a vector.
 //! - **Color Overlay** (Normal, 100 %) recolours the shapes' fills and strokes.
+//! - **Extrude** draws its sides as shapes under the layer's own (`hr_vector_extrude`).
 //!
 //! Such a stage stays an ordinary Effects stage (same settings, same panel); [`mark`] tags it with
 //! [`photocraft_doc::VECTOR_NATIVE`] so the pixel stack skips it, and `hr_vector_fx::refresh`
@@ -27,22 +28,33 @@ fn native(fx: &Effect, blend: BlendMode, opacity: f32) -> bool {
     }
 }
 
+/// Whether [`mark`] decides stage `f`: a layer effect or Extrude.
+fn markable(f: &photocraft_doc::SmartFilter) -> bool {
+    matches!(f.command.as_str(), photocraft_doc::STYLE_STAGE | photocraft_doc::EXTRUDE_STAGE)
+}
+
 /// Tag (or untag) every Effects stage of `doc` that is drawn as vectors where it is. `true` when
 /// any layer has one.
 pub fn mark(doc: &mut Document) -> bool {
-    let ids: Vec<(photocraft_doc::LayerId, bool)> = doc
+    let ids: Vec<(photocraft_doc::LayerId, bool, Vec<bool>)> = doc
         .walk()
         .into_iter()
-        .filter(|(_, _, l)| l.effects.live.as_deref().is_some_and(|sm| sm.smart_filters.iter().any(|f| f.command == photocraft_doc::STYLE_STAGE)))
+        .filter(|(_, _, l)| l.effects.live.as_deref().is_some_and(|sm| sm.smart_filters.iter().any(|f| markable(f))))
         // fork(vector-effects): below Fill 100 % they are drawn in pixels, so they keep their strength while the
         // shapes fade (UPSTREAM.md › Fill hides the layer, not its Effects).
-        .map(|(_, _, l)| (l.id, crate::hr_vector_layer::is_vector_layer(l) && l.fill_opacity >= 1.0))
+        .map(|(_, _, l)| {
+            let vector = crate::hr_vector_layer::is_vector_layer(l) && l.fill_opacity >= 1.0;
+            // fork(vector-effects): Extrude's sides (UPSTREAM.md › Extrude); it reads the shapes, so asked here.
+            let filters = l.effects.live.as_deref().map(|sm| sm.smart_filters.as_slice()).unwrap_or_default();
+            let sides: Vec<bool> = filters.iter().map(|f| vector && crate::cmd::hr_vector_extrude::native(l, f)).collect();
+            (l.id, vector, sides)
+        })
         .collect();
     let mut any = false;
-    for (id, vector) in ids {
+    for (id, vector, sides) in ids {
         let Some(sm) = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()) else { continue };
-        for f in sm.smart_filters.iter_mut().filter(|f| f.command == photocraft_doc::STYLE_STAGE) {
-            let want = vector && crate::fx_layer_cmds::stage_effect(f).is_some_and(|fx| native(&fx, f.blend, f.opacity));
+        for (f, side) in sm.smart_filters.iter_mut().zip(sides).filter(|(f, _)| markable(f)) {
+            let want = side || vector && crate::fx_layer_cmds::stage_effect(f).is_some_and(|fx| native(&fx, f.blend, f.opacity));
             let has = f.params.get(VECTOR_NATIVE).and_then(Value::as_bool) == Some(true);
             if want != has
                 && let Some(o) = f.params.as_object_mut()

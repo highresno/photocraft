@@ -208,6 +208,9 @@ fn is_pixel_param_of(command: &str, key: &str) -> bool {
     if matches!(key, "radiusX" | "radiusY") && photocraft_engine::cmd::hr_fx_centre::is_centred(command) {
         return true;
     }
+    if command == photocraft_engine::hr_extrude_cmds::EXTRUDE && key == "depth" {
+        return true; // fork(pixel-effects): UPSTREAM.md › Extrude
+    }
     is_pixel_param(key)
         && !matches!((command, key), ("filter.render.tree" | "filter.render.pictureFrame", "size") | ("filter.lensCorrection" | "filter.distort.displace", "horizontal" | "vertical"))
 }
@@ -1245,7 +1248,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     crate::panels::hr_light_ui::sync(&cmd, f); // fork(pixel-effects): Light Leak's leaks and their presets (UPSTREAM.md › Light Leak, Bokeh and Dust)
     // fork(pixel-effects): a Blur type's form: its order, ranges and names (UPSTREAM.md › One Blur effect);
     // a Light Leak leak's fields are named without its number.
-    let label = |key: &str| crate::panels::hr_blur_ui::label(&cmd, key).unwrap_or_else(|| label(crate::panels::hr_light_ui::base_key(&cmd, key).unwrap_or(key)));
+    let label = |key: &str| crate::panels::hr_blur_ui::label(&cmd, key).or_else(|| crate::panels::hr_extrude_ui::label(&cmd, key)).unwrap_or_else(|| label(crate::panels::hr_light_ui::base_key(&cmd, key).unwrap_or(key)));
     // fork(live-effects): one label column (labels left, controls filling to the right edge) for the rows with a label in front (choices,
     // documents, text), so their controls line up in any panel width (Magnus, 2026-12-19).
     let rows = crate::panels::hr_blur_ui::arrange(&cmd, parse_spec(&spec));
@@ -1282,6 +1285,9 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         }
         if crate::panels::hr_film_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(pixel-effects): the fields a Type or Style uses (UPSTREAM.md › Camera and retro effects)
+        }
+        if crate::panels::hr_extrude_ui::hidden(&cmd, &p.key, f) {
+            continue; // fork(pixel-effects): the fields its Type, Side Color and light use (UPSTREAM.md › Extrude)
         }
         if crate::panels::hr_blur_ui::hidden(&cmd, &p.key, f) {
             continue; // fork(pixel-effects): a Blur type's fixed setting (UPSTREAM.md › One Blur effect)

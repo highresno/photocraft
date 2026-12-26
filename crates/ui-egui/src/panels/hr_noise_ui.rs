@@ -8,6 +8,7 @@
 
 use std::sync::Arc;
 
+use photocraft_engine::hr_extrude_cmds::EXTRUDE;
 use photocraft_engine::hr_noise_cmds::FRACTAL_NOISE;
 use photocraft_engine::presets::Group;
 use photocraft_engine::presets::gradients::GradientPreset;
@@ -31,9 +32,14 @@ fn import_id() -> egui::Id {
     egui::Id::unique("hr-fractal-noise-import")
 }
 
-/// Before the form of `command` draws: hand it the gradient library (only Fractal Noise's needs it).
+/// Whether `command`'s form has the gradient editor: Fractal Noise, and Extrude's sides (UPSTREAM.md › Extrude).
+fn has_gradient(command: &str) -> bool {
+    matches!(command, FRACTAL_NOISE | EXTRUDE)
+}
+
+/// Before the form of `command` draws: hand it the gradient library (only those with a gradient need it).
 pub(crate) fn provide(app: &PhotocraftApp, ctx: &egui::Context, command: &str) {
-    if command != FRACTAL_NOISE {
+    if !has_gradient(command) {
         return;
     }
     let lib = Library { swatches: adjust_editors::swatches(app), gradients: Arc::new(app.session.presets.gradients.clone()) };
@@ -42,7 +48,7 @@ pub(crate) fn provide(app: &PhotocraftApp, ctx: &egui::Context, command: &str) {
 
 /// After the form of `command` drew: Save Gradient, Delete Gradient and Import .GRD.
 pub(crate) fn after(app: &mut PhotocraftApp, ctx: &egui::Context, command: &str) {
-    if command != FRACTAL_NOISE {
+    if !has_gradient(command) {
         return;
     }
     if ctx.data_mut(|d| d.remove_temp::<bool>(import_id())).unwrap_or(false) {
@@ -97,7 +103,7 @@ pub(crate) fn skip(ui: &mut egui::Ui, command: &str, key: &str, f: &Map<String, 
 
 /// Whether `key` of `command` is the gradient, drawn by [`gradient_row`].
 pub(crate) fn is_gradient(command: &str, key: &str) -> bool {
-    command == FRACTAL_NOISE && key == "gradient"
+    has_gradient(command) && key == "gradient"
 }
 
 /// The colours: Gradient Map's editor on the effect's `gradient` (black to white until changed).

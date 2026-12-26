@@ -130,6 +130,7 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("filter.render.hrLightLeak", &["Light Leaks", "Film Burn", "Film Leak", "Prism", "Prism Light", "Rainbow Flare", "Lens Leak"]),
     aka("filter.render.hrBokeh", &["Bokeh Lights", "Bokeh Overlay", "Light Orbs", "Orbs", "Defocus Lights", "Sparkles"]),
     aka("filter.render.hrFractalNoise", &["Turbulent Noise", "Noise Texture", "Perlin Noise", "Turbulence", "Procedural Noise", "Fractal Clouds", "fBm"]),
+    aka("filter.stylize.hrExtrude", &["3D Extrude", "3D Text", "3D", "Extrude & Bevel", "Block Shadow", "Long Shadow", "Depth", "Isometric", "Solidify"]),
     aka("filter.render.hrDust", &["Dust Particles", "Floating Dust", "Particles", "Specks", "Film Dust", "Dust Overlay", "Snow"]),
     // Magnus's name for Lighting Effects (UPSTREAM.md › Light effects review, 2026-12-19)
     named("filter.render.lightingEffects", "Studio Lights", &["Lighting Effects", "Lights", "Spotlight", "Spot Light", "Point Light", "Light Rig", "Stage Lights", "Lighting"]),

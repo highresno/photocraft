@@ -38,6 +38,8 @@ Slug: `vector-effects` · Code tag: `fork(vector-effects)` · Last reviewed: 202
 - **Vector-native Stroke and Color Overlay** (› Vector-native effects): on a Vector layer at
   Fill 100 % a Stroke effect is a real vector stroke round everything the layer shows and a Color
   Overlay (Normal, 100 %) recolours the shapes; elsewhere they stay pixel effects.
+- **Vector-native Extrude** (› Extrude): on a Vector layer its sides are generated shapes behind all
+  the fronts when colours are solid and opaque, without Fade, up to 40 shapes; else pixels.
 - **Apply All Effects / Apply Vector Effects** (layer and effect-row right-click; Search):
   Vector layer: vector effects become shapes, then shown pixel effects merge the layer into
   pixels (Apply Vector Effects keeps it vectors); any other layer: Rasterize Layer Style. On a
@@ -122,6 +124,8 @@ On-canvas: Symmetry axis (`hr_vector_fx_ui::draw` / `pointer`) and lattice grid
   - `crates/engine/src/cmd/hr_vector_fx_masks.rs` - effect masks on vectors (shared with [masks](masks.md)).
   - `crates/engine/src/cmd/hr_vector_fx_tests.rs`, `hr_vector_fx_more_tests.rs` - tests.
   - `crates/engine/src/cmd/hr_vector_native.rs` - Stroke / Color Overlay as vectors.
+  - `crates/engine/src/cmd/hr_vector_extrude.rs`, `hr_vector_extrude_tests.rs` - Extrude's sides as shapes
+    (`SideStage` in `hr_vector_fx_regen.rs`).
   - `crates/engine/src/cmd/hr_apply_effects.rs` - Apply All / Apply Vector Effects.
   - `crates/ui-egui/src/panels/hr_vector_fx_list.rs`, `hr_vector_fx_ui.rs`, `hr_vector_fx_more_ui.rs` - UI.
 - **Hook points in upstream files** (`git grep -n "fork(vector-effects"`):
@@ -225,3 +229,4 @@ Upstream knows nothing about it; results are ordinary shape layers. Watch upstre
   `Kind::Guide`); Halftone / Line Fill ramp "Fill's Gradient" (`more::Shade`,
   `hr_vector_fx_geom::shade_of`); Blend `spine` (`more::blend_on_spine`, `Ctx::spine`, regen
   `spine_id`/`spine_pd`).
+- 2026-12-26: Extrude's sides as vector shapes.

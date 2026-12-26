@@ -126,6 +126,7 @@ fn heavy(sm: &photocraft_doc::SmartObject) -> bool {
     sm.filters_enabled
         && sm.smart_filters.iter().filter(|f| f.visible).any(|f| {
             f.command.contains(".hr")
+                && f.command != photocraft_doc::EXTRUDE_STAGE // fork(pixel-effects): it only reads the layer's own edges, fast enough to drag
                 && matches!(
                     crate::filters::params_for(&f.command, &fx::run_params(&f.params)),
                     Some(photocraft_algo::FilterParams::HrLook(l)) if photocraft_algo::hr_looks::reads_whole_picture(&l)

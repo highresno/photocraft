@@ -2,7 +2,7 @@
 //! Progressive Blur, Tonal Contrast, Dither, Scanlines, Rim Light and Volumetric Light; and
 //! Glow (UPSTREAM.md › Smart Glow); Light Leak, Bokeh and Dust (UPSTREAM.md › Light Leak, Bokeh and Dust);
 //! Chromatic Aberration, Vignette, Film Grain, Glitch, VHS, Text Art and Depth Fog (UPSTREAM.md ›
-//! Camera and retro effects); Fractal Noise (UPSTREAM.md › Fractal Noise).
+//! Camera and retro effects); Fractal Noise (UPSTREAM.md › Fractal Noise); Extrude (UPSTREAM.md › Extrude).
 //!
 //! All six are ordinary tiled filter kernels, so they work as live Effects, on Adjustment Layers
 //! and as destructive filters alike. Those that need to see the whole picture first (error
@@ -22,6 +22,7 @@ pub mod bokeh;
 pub mod chroma;
 pub mod dither;
 pub mod dust;
+pub mod extrude; // fork(pixel-effects): UPSTREAM.md › Extrude
 pub mod fog;
 pub mod fractal_noise; // fork(pixel-effects): UPSTREAM.md › Fractal Noise
 pub mod glitch;
@@ -71,6 +72,8 @@ pub enum Look {
     DepthFog(fog::Settings),
     // fork(pixel-effects): UPSTREAM.md › Fractal Noise
     FractalNoise(fractal_noise::Settings),
+    // fork(pixel-effects): UPSTREAM.md › Extrude
+    Extrude(extrude::Settings),
 }
 
 impl Look {
@@ -94,6 +97,7 @@ impl Look {
             Look::TextArt(_) => "Text Art",
             Look::DepthFog(_) => "Depth Fog",
             Look::FractalNoise(_) => "Fractal Noise",
+            Look::Extrude(_) => "Extrude",
         }
     }
 
@@ -117,7 +121,8 @@ impl Look {
             | Look::Vignette(_)
             | Look::FilmGrain(_)
             | Look::DepthFog(_)
-            | Look::FractalNoise(_) => Halo::Radius(0),
+            | Look::FractalNoise(_)
+            | Look::Extrude(_) => Halo::Radius(0),
         }
     }
 
@@ -134,6 +139,7 @@ impl Look {
                 | Look::ChromaticAberration(_)
                 | Look::Glitch(_)
                 | Look::FractalNoise(_)
+                | Look::Extrude(_)
         )
     }
 }
@@ -144,7 +150,7 @@ pub fn reads_whole_picture(look: &Look) -> bool {
     matches!(look, Look::Dither(s) if s.style.diffuses())
         || matches!(
             look,
-            Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_) | Look::LightLeak(_) | Look::Bokeh(_) | Look::Dust(_) | Look::DepthFog(_)
+            Look::RimLight(_) | Look::VolumetricLight(_) | Look::SmartGlow(_) | Look::LightLeak(_) | Look::Bokeh(_) | Look::Dust(_) | Look::DepthFog(_) | Look::Extrude(_)
         )
 }
 
@@ -182,6 +188,7 @@ pub fn prepare(look: &Look, surface: &Surface, bounds: Rect, ctl: &Interrupt) ->
             s.guide = fog::prepare(&s, surface, bounds, ctl);
             Some(Look::DepthFog(s))
         }
+        Look::Extrude(s) => Some(Look::Extrude(extrude::Settings { front: extrude::prepare(s, surface, bounds, ctl), ..s.clone() })),
         _ => None,
     }
 }
@@ -207,6 +214,7 @@ pub fn kernel(look: &Look, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
         Look::TextArt(s) => text_art::kernel(s, src, out, ctx),
         Look::DepthFog(s) => fog::kernel(s, src, out, ctx),
         Look::FractalNoise(s) => fractal_noise::kernel(s, src, out, ctx),
+        Look::Extrude(s) => extrude::kernel(s, src, out, ctx),
     }
 }
 

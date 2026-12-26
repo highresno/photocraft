@@ -43,6 +43,7 @@ pub(crate) mod hr_film_ui; // fork(pixel-effects): UPSTREAM.md › Camera and re
 pub(crate) mod hr_noise_ui; // fork(pixel-effects): UPSTREAM.md › Fractal Noise
 pub(crate) mod hr_fx_presets; // fork(pixel-effects): one Preset rule (UPSTREAM.md › Camera and retro effects)
 pub(crate) mod hr_glow_ui; // fork(pixel-effects): UPSTREAM.md › Smart Glow
+pub(crate) mod hr_extrude_ui; // fork(pixel-effects): UPSTREAM.md › Extrude
 pub(crate) mod hr_light_handles; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
 pub(crate) mod hr_distort_handles; // fork(pixel-effects): UPSTREAM.md › Distort effects
 pub(crate) mod hr_warp_handles; // fork(pixel-effects): UPSTREAM.md › Puppet and Perspective Warp effects

@@ -344,14 +344,15 @@ pub fn refresh(doc: &mut Document) {
         live_sources.extend(srcs.iter().map(|l| l.id));
         // fork(vector-effects): Copy Shape's picked shapes, read now; a change to them regenerates.
         let copies = copy::map_for(&snapshot, ops, &srcs);
-        let key = layer_key(v, ops, &srcs, &copies, &remembered);
+        let sides = crate::cmd::hr_vector_extrude::stages(&snapshot, v);
+        let key = layer_key(v, ops, &srcs, &copies, &remembered, &sides);
         // A source whose Fill was changed by hand shows again: regenerate (with that Fill).
         let fresh = v.xmp.as_deref().and_then(|x| attr(x, KEY)).is_some_and(|k| k == key) && srcs.iter().all(|l| l.fill_opacity == HIDDEN);
         if fresh {
             keep_existing(v, &mut keep_generated);
             continue;
         }
-        regenerate(doc, &LayerRun::new(&snapshot, &remembered, v, srcs, copies), &mut keep_generated);
+        regenerate(doc, &LayerRun::new(&snapshot, &remembered, v, srcs, copies, sides), &mut keep_generated);
         if let Some(l) = doc.layer_mut(*vid) {
             let x = l.xmp.as_deref().unwrap_or_default().to_string();
             l.xmp = Some(Arc::from(with_attr(&x, KEY, Some(&key))));
@@ -381,14 +382,14 @@ fn vector_layers(doc: &Document) -> Vec<(LayerId, Vec<Op>)> {
         .into_iter()
         .filter(|(_, _, l)| crate::hr_vector_layer::is_vector_layer(l))
         // fork(vector-effects): or a shape in it has vector effects of its own (UPSTREAM.md › Vector Effects test notes).
-        .map(|(_, _, l)| (l.id, ops_of(l), !crate::cmd::hr_vector_native::effects_of(l).is_empty() || shape::any_own(l)))
+        .map(|(_, _, l)| (l.id, ops_of(l), !crate::cmd::hr_vector_native::effects_of(l).is_empty() || !crate::cmd::hr_vector_extrude::stages(doc, l).is_empty() || shape::any_own(l)))
         .filter(|(_, ops, native)| *native || ops.iter().any(Op::does_something))
         .map(|(id, ops, _)| (id, ops))
         .collect()
 }
 
 /// What Vector layer `v`'s results depend on, as text: equal keys need no regeneration.
-fn layer_key(v: &Layer, ops: &[Op], srcs: &[&Layer], copies: &copy::CopyMap, remembered: &HashMap<u64, f32>) -> String {
+fn layer_key(v: &Layer, ops: &[Op], srcs: &[&Layer], copies: &copy::CopyMap, remembered: &HashMap<u64, f32>, sides: &[SideStage]) -> String {
     let native_fx = crate::cmd::hr_vector_native::effects_of(v);
     key_of(ops, &masks::key(v, srcs), srcs, remembered) + &format!("{:016x}", {
         let mut h = DefaultHasher::new();
@@ -396,6 +397,12 @@ fn layer_key(v: &Layer, ops: &[Op], srcs: &[&Layer], copies: &copy::CopyMap, rem
         let mut picked: Vec<_> = copies.iter().collect();
         picked.sort_by_key(|(k, _)| **k);
         format!("{picked:?}").hash(&mut h);
+        // fork(vector-effects): Extrude's settings, light and point, and its place among the Strokes (UPSTREAM.md › Extrude).
+        if !sides.is_empty() {
+            format!("{:?}", sides.iter().map(|(_, s, sweep)| (s, sweep)).collect::<Vec<_>>()).hash(&mut h);
+            let list = v.effects.live.as_deref().map(|sm| sm.smart_filters.as_slice()).unwrap_or_default();
+            list.iter().filter(|f| f.visible && photocraft_doc::is_vector_filter(f)).for_each(|f| f.command.hash(&mut h));
+        }
         h.finish()
     })
 }
@@ -420,6 +427,9 @@ fn keep_existing(v: &Layer, keep: &mut Vec<LayerId>) {
 /// A Vector layer's pixel-drawn Stroke / Color Overlay effects, with their stage, opacity and blend.
 type NativeStage<'s> = (&'s SmartFilter, photocraft_doc::Effect, f32, BlendMode);
 
+/// An Extrude drawn as shapes: its stage, settings and sweep (`hr_vector_extrude::stages`).
+type SideStage<'s> = (&'s SmartFilter, photocraft_algo::hr_looks::extrude::Settings, photocraft_algo::hr_looks::extrude::Sweep);
+
 /// What regenerating one Vector layer reads, all from the document as it was before the refresh.
 struct LayerRun<'s> {
     snapshot: &'s Document,
@@ -431,12 +441,13 @@ struct LayerRun<'s> {
     o_mask: Option<&'s LayerMask>,
     stages: Vec<(&'s SmartFilter, Op)>,
     native_staged: Vec<NativeStage<'s>>,
+    sides: Vec<SideStage<'s>>,
     /// The layer's effects that have their own mask (each one switches on or off per area).
     layer_sw: Vec<(&'s SmartFilter, &'s LayerMask)>,
 }
 
 impl<'s> LayerRun<'s> {
-    fn new(snapshot: &'s Document, remembered: &'s HashMap<u64, f32>, v: &'s Layer, srcs: Vec<&'s Layer>, copies: copy::CopyMap) -> Self {
+    fn new(snapshot: &'s Document, remembered: &'s HashMap<u64, f32>, v: &'s Layer, srcs: Vec<&'s Layer>, copies: copy::CopyMap, sides: Vec<SideStage<'s>>) -> Self {
         // fork(masks, vector-effects): every effect's own mask, and the overall Effects mask, as for pixel effects
         // (UPSTREAM.md › Effect masks on Vector layers; hr_vector_fx_masks).
         let o_mask = v.effects.live.as_deref().and_then(crate::fx_layer_cmds::effects_mask);
@@ -447,7 +458,7 @@ impl<'s> LayerRun<'s> {
             stages.iter().map(|(f, _)| *f).chain(native_staged.iter().filter(|(_, fx, _, _)| matches!(fx, photocraft_doc::Effect::ColorOverlay { .. })).map(|(f, ..)| *f)),
             masks::MAX_SWITCHES,
         );
-        LayerRun { snapshot, remembered, v, srcs, copies, o_mask, stages, native_staged, layer_sw }
+        LayerRun { snapshot, remembered, v, srcs, copies, o_mask, stages, native_staged, sides, layer_sw }
     }
 
     /// What the layer's own effects do when the masked ones in `lb` are off where a piece is.
@@ -465,6 +476,17 @@ struct LayerOut<'s> {
     made: usize,
     /// What the layer shows, for a vector Stroke effect round it.
     covered: Vec<PathData>,
+    /// The same with its colours, for an Extrude (filled only when there is one).
+    fronts: Vec<crate::cmd::hr_vector_extrude::Front>,
+}
+
+/// Shape `sh` shows: adds it to what effects round the whole layer go round ([`LayerOut`]'s
+/// `covered`, and `fronts` when the layer is `extruded`).
+fn shows(sh: &ShapeLayer, covered: &mut Vec<PathData>, fronts: &mut Vec<crate::cmd::hr_vector_extrude::Front>, extruded: bool) {
+    covered.extend(crate::cmd::hr_vector_native::covered(sh, &path_data(&sh.path)));
+    if extruded {
+        fronts.extend(crate::cmd::hr_vector_extrude::fronts(sh));
+    }
 }
 
 /// Replaces Vector layer `run.v`'s generated shapes with new ones.
@@ -476,7 +498,7 @@ fn regenerate<'s>(doc: &mut Document, run: &LayerRun<'s>, keep: &mut Vec<LayerId
     for id in old {
         doc.remove(id);
     }
-    let mut out = LayerOut { mask_set: masks::Masks::new(snapshot.bounds()), variants: HashMap::new(), made: 0, covered: Vec::new() };
+    let mut out = LayerOut { mask_set: masks::Masks::new(snapshot.bounds()), variants: HashMap::new(), made: 0, covered: Vec::new(), fronts: Vec::new() };
     for src in &run.srcs {
         if src.visible && matches!(src.content, LayerContent::Shape(_)) {
             generate_source(doc, run, &mut out, src, keep);
@@ -488,7 +510,41 @@ fn regenerate<'s>(doc: &mut Document, run: &LayerRun<'s>, keep: &mut Vec<LayerId
         }
     }
     // fork(vector-effects): vector Stroke effects on top of the layer (UPSTREAM.md › Vector-native effects).
-    add_strokes(doc, snapshot, v, &run.native_staged, run.o_mask, &mut out.mask_set, &out.covered, keep);
+    // In list order, so a Stroke under an Extrude gets depth and one above it goes round the depth.
+    for f in v.effects.live.as_deref().map(|sm| sm.smart_filters.as_slice()).unwrap_or_default() {
+        if let Some((_, s, sweep)) = run.sides.iter().find(|(g, ..)| std::ptr::eq(*g, f)) {
+            add_sides(doc, run, &mut out, (f, s, sweep), keep);
+        } else if let Some(one) = run.native_staged.iter().find(|(g, ..)| std::ptr::eq(*g, f)) {
+            add_strokes(doc, snapshot, v, std::slice::from_ref(one), run.o_mask, &mut out.mask_set, &out.covered, keep);
+            if let (photocraft_doc::Effect::Stroke(st), false) = (&one.1, run.sides.is_empty())
+                && let Some(ring) = crate::cmd::hr_vector_native::stroke_shape(&out.covered, st, one.2)
+            {
+                out.fronts.extend(crate::cmd::hr_vector_extrude::fronts(&ring));
+            }
+        }
+    }
+}
+
+/// The sides of Extrude stage `f` at the bottom of the layer, under its shapes (UPSTREAM.md › Extrude).
+fn add_sides<'s>(
+    doc: &mut Document,
+    run: &LayerRun<'s>,
+    out: &mut LayerOut<'s>,
+    (f, s, sweep): (&'s SmartFilter, &photocraft_algo::hr_looks::extrude::Settings, &photocraft_algo::hr_looks::extrude::Sweep),
+    keep: &mut Vec<LayerId>,
+) {
+    let factors: Vec<masks::Factor> =
+        crate::fx_layer_cmds::layer_stage_mask(run.v, f).map(|m| (m, false)).into_iter().chain(run.o_mask.map(|o| (o, false))).collect();
+    let shown = out.mask_set.product(&factors);
+    if shown.nowhere() {
+        return;
+    }
+    let Some(sides) = crate::cmd::hr_vector_extrude::sides(run.snapshot, &out.fronts, s, sweep) else { return };
+    let Some(bottom) = doc.layer(run.v.id).and_then(|l| l.children()).and_then(|c| c.first()).map(|l| l.id) else { return };
+    let g = crate::cmd::hr_vector_extrude::group(run.v.id, sides.shapes, shown.mask());
+    keep.extend(std::iter::once(&g).chain(g.children().unwrap_or_default()).map(|l| l.id));
+    doc.insert_below(Some(bottom), g);
+    out.covered.push(sides.area);
 }
 
 /// The results of visible source shape `src`, right above it.
@@ -525,7 +581,7 @@ fn generate_source<'s>(doc: &mut Document, run: &LayerRun<'s>, out: &mut LayerOu
         if own.is_empty() && lv.ops.is_empty() && lv.overlay.is_none() {
             // Every effect is masked away here: the drawn shape as it is.
             if fill > 0.0 {
-                out.covered.extend(crate::cmd::hr_vector_native::covered(sh, &path_data(&sh.path)));
+                shows(sh, &mut out.covered, &mut out.fronts, !run.sides.is_empty());
             }
             place(doc, &mut below, &mut held, keep, original_copy(src, fill, shown.mask()));
             continue;
@@ -542,7 +598,7 @@ fn generate_source<'s>(doc: &mut Document, run: &LayerRun<'s>, out: &mut LayerOu
             let blended = look.is_some() && lv.blends;
             let Some(shape) = result_shape(run.snapshot, sh, path, look, lv.overlay) else { continue };
             if fill > 0.0 {
-                out.covered.extend(crate::cmd::hr_vector_native::covered(&shape, &path_data(&shape.path)));
+                shows(&shape, &mut out.covered, &mut out.fronts, !run.sides.is_empty());
             }
             let mut g = src.duplicate();
             shape::strip_vector(&mut g);

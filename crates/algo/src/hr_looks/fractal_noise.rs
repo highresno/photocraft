@@ -459,7 +459,7 @@ fn tone(p: &Plan, v: f32) -> f32 {
 
 /// The gradient's colour at `t` (straight ramps between stops, as Gradient Map's; the algo layer
 /// can't reach the compositor's copy).
-fn gradient(stops: &[(f32, [f32; 3])], t: f32) -> [f32; 3] {
+pub(crate) fn gradient(stops: &[(f32, [f32; 3])], t: f32) -> [f32; 3] {
     let Some(first) = stops.first() else { return [t; 3] };
     if t <= first.0 {
         return first.1;

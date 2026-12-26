@@ -132,6 +132,7 @@ pub fn sharp_view(doc: &Document, r: Rect, scale: u32) -> Result<photocraft_comp
     for_each_layer(&mut d.layers, &mut |l| {
         if hr_sharp_fx::rerenders(l, scale) {
             hr_sharp_fx::scale_stack(l, scale);
+            crate::hr_extrude_cmds::place_in_view(doc, l, r, scale); // fork(pixel-effects): UPSTREAM.md › Extrude
             rerender.push(l.id);
             return;
         }

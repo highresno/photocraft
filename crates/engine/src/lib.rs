@@ -28,6 +28,7 @@ mod hr_damage_guard; // fork(animation): canvas redraw safety net (UPSTREAM.md �
 pub mod hr_ffmpeg; // fork(animation): video files through ffmpeg (UPSTREAM.md › Animation mode)
 pub mod hr_live_corners; // fork(vector-tools): Live Corners kept per anchor (UPSTREAM.md › Live corners on paths)
 pub mod hr_lock_guard; // fork(locks): locked layers stay locked (UPSTREAM.md › Locked layers stay locked)
+pub mod hr_extrude_cmds; // fork(pixel-effects): UPSTREAM.md › Extrude
 pub mod hr_light_cmds; // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
 pub mod hr_looks_cmds; // fork(pixel-effects): UPSTREAM.md › Light and retro effects
 pub mod hr_noise_cmds; // fork(pixel-effects): UPSTREAM.md › Fractal Noise

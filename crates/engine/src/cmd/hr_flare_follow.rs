@@ -14,8 +14,8 @@ use photocraft_doc::{Document, Layer, LayerContent, LayerId, hr_anim};
 use serde_json::{Value, json};
 
 /// Points as fractions of the canvas, by param keys.
-const PAIRS: [(&str, &str); 6] =
-    [("centerX", "centerY"), ("lightX", "lightY"), ("targetX", "targetY"), ("startX", "startY"), ("endX", "endY"), ("opticalX", "opticalY")];
+const PAIRS: [(&str, &str); 7] =
+    [("pointX", "pointY"), ("centerX", "centerY"), ("lightX", "lightY"), ("targetX", "targetY"), ("startX", "startY"), ("endX", "endY"), ("opticalX", "opticalY")];
 
 use crate::render_cmds::LIVE_PLACE;
 
@@ -136,7 +136,9 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
             changed = true;
         }
     };
-    for (kx, ky) in PAIRS {
+    // fork(pixel-effects): Extrude's Lock to Image keeps its vanishing point where it is (UPSTREAM.md › Extrude).
+    let locked = command == crate::hr_extrude_cmds::EXTRUDE && o.get("lockToImage").and_then(Value::as_bool) == Some(true);
+    for (kx, ky) in PAIRS.into_iter().filter(|(kx, _)| !(locked && *kx == "pointX")) {
         point(o, kx, ky);
     }
     // fork(pixel-effects): Light Leak's leaks follow too (UPSTREAM.md › Light Leak, Bokeh and Dust).
@@ -155,6 +157,11 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
     if crate::cmd::hr_fx_centre::is_centred(command) {
         scale(o, "radiusX", 1.0, 30_000.0);
         scale(o, "radiusY", 1.0, 30_000.0);
+    }
+    let mut depth_scaled = false;
+    if command == crate::hr_extrude_cmds::EXTRUDE && (d.scale - 1.0).abs() > 1e-6 && o.get("depth").is_some() {
+        scale(o, "depth", 0.0, 2000.0);
+        depth_scaled = true;
     }
     let turned = |v: f64| ((v + d.turn + 180.0).rem_euclid(360.0) - 180.0) * 10.0;
     for key in ["flares", "pins"] {
@@ -175,7 +182,7 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
             }
         }
     }
-    changed
+    changed || depth_scaled
 }
 
 /// The canvas a layer's effect points are fractions of: its artboard ([x0, y0, w, h]).

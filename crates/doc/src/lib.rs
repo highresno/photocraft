@@ -351,11 +351,15 @@ pub fn is_vector_stage(command: &str) -> bool {
 /// Overlay), set by the engine after every edit (UPSTREAM.md › Vector-native effects).
 pub const VECTOR_NATIVE: &str = "__hrVector";
 
+/// fork(pixel-effects): the Extrude effect's command id (UPSTREAM.md › Extrude): a pixel effect whose sides are
+/// real shapes on a Vector layer.
+pub const EXTRUDE_STAGE: &str = "filter.stylize.hrExtrude";
+
 /// fork(vector-effects): whether stage `f` changes a Vector layer's shapes instead of its pixels: a vector effect,
 /// or a pixel effect drawn as vectors there ([`VECTOR_NATIVE`]). The pixel stack skips these.
 pub fn is_vector_filter(f: &SmartFilter) -> bool {
     // fork(live-effects): a Look's own row draws nothing, neither pixels nor shapes (UPSTREAM.md › Looks).
-    f.command == LOOK_STAGE || is_vector_stage(&f.command) || (f.command == STYLE_STAGE && f.params.get(VECTOR_NATIVE).and_then(serde_json::Value::as_bool) == Some(true))
+    f.command == LOOK_STAGE || is_vector_stage(&f.command) || (matches!(f.command.as_str(), STYLE_STAGE | EXTRUDE_STAGE) && f.params.get(VECTOR_NATIVE).and_then(serde_json::Value::as_bool) == Some(true))
 }
 
 impl SmartObject {

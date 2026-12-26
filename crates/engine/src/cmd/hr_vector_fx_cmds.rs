@@ -223,7 +223,7 @@ pub(crate) fn expand(s: &mut Session, v: LayerId, upto: Option<usize>) -> Result
             (Some(i), Some(sm)) => sm.smart_filters.iter().take(i.saturating_add(1)).filter(|f| f.visible).filter_map(op_of).collect(),
             _ => ops_of(l),
         };
-        ops.iter().any(Op::does_something) || (upto.is_none() && (!crate::cmd::hr_vector_native::effects_of(l).is_empty() || shape::any_own(l)))
+        ops.iter().any(Op::does_something) || (upto.is_none() && (!crate::cmd::hr_vector_native::effects_of(l).is_empty() || shape::any_own(l) || l.effects.live.as_deref().is_some_and(|sm| sm.smart_filters.iter().any(|f| f.visible && f.command == photocraft_doc::EXTRUDE_STAGE && photocraft_doc::is_vector_filter(f)))))
     });
     if !ok {
         return Err(bad(CMD, "this Vector layer has no effect to apply"));

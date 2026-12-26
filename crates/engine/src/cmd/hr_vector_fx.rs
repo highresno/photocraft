@@ -253,7 +253,7 @@ pub fn migrate(doc: &mut Document) {
     }
 }
 
-fn generated_marker(source: LayerId, fill: f32) -> Arc<str> {
+pub(crate) fn generated_marker(source: LayerId, fill: f32) -> Arc<str> {
     Arc::from(format!(
         "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:hrphoto=\"https://github.com/highresno/photocraft/ns/1.0/\" {OF}=\"{}\" {FILL}=\"{fill}\"/></rdf:RDF></x:xmpmeta>",
         source.0

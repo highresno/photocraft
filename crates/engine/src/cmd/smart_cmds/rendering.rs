@@ -456,7 +456,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
             }
             // fork(live-effects): a layer effect stage draws with the document's global light, so a
             // change of it alone renders the stage again (UPSTREAM.md › Live Effects › Free order).
-            if f.command == crate::fx_layer_cmds::STYLE_STAGE {
+            if f.command == crate::fx_layer_cmds::STYLE_STAGE || crate::hr_extrude_cmds::follows_global_light(f) {
                 let mut h = blake3::Hasher::new();
                 h.update(key);
                 h.update(format!("{:?}", doc.global_light).as_bytes());
@@ -559,6 +559,7 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
         let run_filter = |input: &Surface, extent: Rect| -> Result<Surface> {
             // fork(live-effects, pixel-effects): a live Lens Blur's depth channel or mask (hr_live_depth).
             let _depth = crate::cmd::hr_live_depth::scope(crate::cmd::hr_live_depth::depth_for(doc, crate::fx_layer_cmds::stack_owner(&doc.layers, sm), f));
+            let f = &*crate::hr_extrude_cmds::lit(doc, f); // fork(pixel-effects): Extrude's Global Light (UPSTREAM.md › Extrude)
             let mut out = apply_smart_filter(f, sm, input, bounds, extent, ctx)?;
             // fork(live-effects): Lock Transparency keeps a live filter's alpha, as for a destructive filter.
             if lock_alpha {

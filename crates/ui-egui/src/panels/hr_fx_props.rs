@@ -375,6 +375,7 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
                     if let Some(b) = filter_bounds(app, LayerId(layer_id), &filter.command) {
                         fields.insert("__bounds".into(), json!(b));
                         crate::blur_pins::adopt_live(&mut fields, b);
+                        super::hr_extrude_ui::place(app, LayerId(layer_id), &mut fields); // fork(pixel-effects): UPSTREAM.md › Extrude
                     }
                     fields
                 }

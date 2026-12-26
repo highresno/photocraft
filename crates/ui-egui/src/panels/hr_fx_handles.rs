@@ -52,6 +52,9 @@ pub(crate) fn hits(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> boo
     if super::hr_warp_handles::owns(fields) {
         return false; // fork(pixel-effects): asked with the context (`hits_in`), UPSTREAM.md › Puppet and Perspective Warp effects
     }
+    if super::hr_extrude_ui::owns(fields) {
+        return super::hr_extrude_ui::hits(fields, xf, at); // fork(pixel-effects): UPSTREAM.md › Extrude
+    }
     if super::hr_distort_handles::owns(fields) {
         return super::hr_distort_handles::hits(fields, xf, at); // fork(pixel-effects): UPSTREAM.md › Distort effects
     }
@@ -65,6 +68,7 @@ pub(crate) fn hits(fields: &Map<String, Value>, xf: &ViewXform, at: Pos2) -> boo
 /// Whether `fields` has a point to place on the image.
 pub(crate) fn owns(fields: &Map<String, Value>) -> bool {
     super::hr_warp_handles::owns(fields) // fork(pixel-effects): UPSTREAM.md › Puppet and Perspective Warp effects
+        || super::hr_extrude_ui::owns(fields) // fork(pixel-effects): UPSTREAM.md › Extrude
         || super::hr_light_handles::owns(fields) || super::hr_distort_handles::owns(fields) || (!points(fields).is_empty() && bounds(fields).is_some())
 }
 
@@ -88,6 +92,9 @@ pub(crate) fn screen(xf: &ViewXform, d: [f64; 2]) -> Pos2 {
 pub(crate) fn canvas_on(f: &mut Map<String, Value>, ctx: &egui::Context, xf: &ViewXform, over: Pos2, press: Option<Pos2>) -> bool {
     if super::hr_light_handles::owns(f) {
         return super::hr_light_handles::canvas_on(f, ctx, xf, over, press); // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+    }
+    if super::hr_extrude_ui::owns(f) {
+        return super::hr_extrude_ui::canvas_on(f, ctx, xf, over, press); // fork(pixel-effects): UPSTREAM.md › Extrude
     }
     if super::hr_distort_handles::owns(f) {
         return super::hr_distort_handles::canvas_on(f, ctx, xf, over, press); // fork(pixel-effects): UPSTREAM.md › Distort effects
@@ -316,6 +323,9 @@ pub(crate) fn ring(painter: &egui::Painter, c: Pos2, r: f32) {
 pub(crate) fn draw(fields: &Map<String, Value>, painter: &egui::Painter, xf: &ViewXform) {
     if super::hr_light_handles::owns(fields) {
         return super::hr_light_handles::draw(fields, painter, xf); // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
+    }
+    if super::hr_extrude_ui::owns(fields) {
+        return super::hr_extrude_ui::draw(fields, painter, xf); // fork(pixel-effects): UPSTREAM.md › Extrude
     }
     if super::hr_distort_handles::owns(fields) {
         return super::hr_distort_handles::draw(fields, painter, xf); // fork(pixel-effects): UPSTREAM.md › Distort effects

@@ -20,6 +20,12 @@ pub(crate) const MARK: &str = "__hrCentre";
 /// Largest half-axis, in pixels.
 const MAX_RADIUS: f64 = 30_000.0;
 
+/// Whether a new `command` effect is placed on its layer: a centre, or Extrude's depth and
+/// vanishing point (UPSTREAM.md › Extrude).
+fn is_placed(command: &str) -> bool {
+    CENTRED.contains(&command) || command == crate::hr_extrude_cmds::EXTRUDE
+}
+
 /// Whether `command` works inside an ellipse around its centre (all but Radial Blur, which blurs
 /// the whole layer around its centre).
 pub fn is_centred(command: &str) -> bool {
@@ -54,11 +60,18 @@ pub(crate) fn bounds_for(f: &SmartFilter, board: Rect) -> Rect {
 /// it has none), half-axes half its size. An old Radial Blur keeps a centre that was moved off the
 /// default. Returns whether `f` changed.
 pub(crate) fn settle(f: &mut SmartFilter, board: Rect, content: Rect) -> bool {
-    if !CENTRED.contains(&f.command.as_str()) || f.params.get(MARK).is_some() {
+    if !is_placed(&f.command) || f.params.get(MARK).is_some() {
         return false;
     }
     if !f.params.is_object() {
         f.params = json!({});
+    }
+    if f.command == crate::hr_extrude_cmds::EXTRUDE
+        && let Some(o) = f.params.as_object_mut()
+    {
+        crate::hr_extrude_cmds::settle(o, board, content);
+        o.insert(MARK.into(), json!(1));
+        return true;
     }
     let area = if content.is_empty() { board } else { content };
     let (bw, bh) = (f64::from(board.width().max(1)), f64::from(board.height().max(1)));
@@ -100,7 +113,7 @@ pub(crate) fn settle_all(doc: &mut Document) {
     let todo: Vec<(LayerId, Rect, Rect)> = doc
         .walk()
         .into_iter()
-        .filter(|(_, _, l)| l.filter_stack().is_some_and(|sm| sm.smart_filters.iter().any(|f| CENTRED.contains(&f.command.as_str()) && f.params.get(MARK).is_none())))
+        .filter(|(_, _, l)| l.filter_stack().is_some_and(|sm| sm.smart_filters.iter().any(|f| is_placed(&f.command) && f.params.get(MARK).is_none())))
         .map(|(_, _, l)| (l.id, crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id), content(doc, l)))
         .collect();
     for (id, board, area) in todo {
@@ -115,7 +128,7 @@ pub(crate) fn settle_all(doc: &mut Document) {
 /// The starting `centerX`, `centerY`, `radiusX`, `radiusY` of a new `command` effect on layer `id`
 /// of `doc` (its settings window opens with them): centred on the layer. `None` for other effects.
 pub fn defaults(doc: &Document, id: LayerId, command: &str) -> Option<serde_json::Map<String, Value>> {
-    if !CENTRED.contains(&command) {
+    if !is_placed(command) {
         return None;
     }
     let l = doc.layer(id)?;

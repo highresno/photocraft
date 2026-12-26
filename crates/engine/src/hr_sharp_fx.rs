@@ -39,6 +39,9 @@ const SIZED: &[(&str, &str, f64, f64)] = &[
     ("filter.other.highPass", "radius", 1.0, 1000.0),
     ("filter.blur.boxBlur", "radius", 1.0, 2000.0),
     ("filter.blur.motionBlur", "distance", 1.0, 2000.0),
+    // fork(pixel-effects): so an extruded text is as sharp as its letters (UPSTREAM.md › Extrude).
+    // The engine takes more than the form's 2000 px, for this view.
+    (photocraft_doc::EXTRUDE_STAGE, "depth", 60.0, 32_000.0),
 ];
 
 fn sized(command: &str) -> Option<(&'static str, f64, f64)> {

@@ -50,6 +50,7 @@ const PLACE_AFTER: &[(&str, &str)] = &[
     ("filter.render.hrRimLight", "filter.render.lightingEffects"),
     ("filter.render.hrVolumetricLight", "filter.render.hrRimLight"),
     ("filter.stylize.hrSmartGlow", "filter.stylize.wind"), // fork(pixel-effects): UPSTREAM.md › Smart Glow
+    ("filter.stylize.hrExtrude", "filter.stylize.wind"), // fork(pixel-effects): UPSTREAM.md › Extrude
     // fork(pixel-effects): UPSTREAM.md › Light Leak, Bokeh and Dust
     ("filter.render.hrLightLeak", "filter.render.hrLensFlare"),
     ("filter.render.hrBokeh", "filter.render.hrLightLeak"),
