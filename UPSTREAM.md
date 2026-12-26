@@ -253,6 +253,12 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   after it on the same Adjustment Layer. Files: smart_cmds/rendering.rs, hr_sharp_fx.rs,
   hr_live_async.rs (with test). Files: `crates/engine/src/cmd/smart_cmds/rendering.rs`,
   `crates/engine/src/hr_sharp_fx.rs`, `crates/engine/src/cmd/hr_live_async.rs`.
+- **Nothing to notice: the test for Solid Color layers matches how they are drawn now.** The
+  nightly run failed on a compose test that still expected Solid Color layers to be composited
+  pixel by pixel. Since the very-large-documents change they take the one-colour shortcut. The old
+  test now uses a gradient, and a new one compares the shortcut with the full composite
+  (see-through, Multiply, masked, clipped, in an artboard, outside the canvas). Files:
+  crates/compose/src/tests.rs. Files: `crates/compose/src/tests.rs`.
 <!-- full-test-end -->
 
 Each entry also belongs to a feature area documented in [`docs/fork/`](docs/fork/README.md)

@@ -4444,7 +4444,8 @@ fn layers_that_read_other_pixels_are_composited_pixel_by_pixel() {
         |l| l.blend = BlendMode::Dissolve,
         |l| l.mask.get_or_insert_with(LayerMask::reveal_all).feather = 3.0,
         |l| l.effects.items.push(stroke(2.0, StrokePosition::Outside)),
-        |l| l.content = LayerContent::Fill(Fill::Solid(Color::BLACK)),
+        // fork(artboards): a gradient; a Solid Color fill is one colour everywhere (test below).
+        |l| l.content = LayerContent::Fill(Fill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], 0.0, 1.0, GradientStyle::Linear, false)),
     ];
     for edit in edits {
         let mut d = base.clone();
@@ -4479,6 +4480,41 @@ fn a_gigapixel_new_document_reduces_without_compositing_its_canvas() {
         assert!(stats.composited <= edge_tiles * 256 * 256, "{fill:?}: {stats:?}");
         let want = fill.map_or([0.0; 4], |c| [c.c[0], c.c[1], c.c[2], 1.0]);
         assert!(r.px.iter().all(|p| close4(*p, want)), "{fill:?}");
+    }
+}
+
+/// fork(artboards): a Solid Color layer takes the shortcut and looks the same: see-through, masked,
+/// clipped, in an artboard, and where the area reaches outside the canvas.
+#[test]
+fn solid_colour_layers_reduce_like_composited_ones() {
+    let fill = |c: Color| Layer::new("fill", LayerContent::Fill(Fill::Solid(c)));
+    for case in 0..5 {
+        let mut d = sparse_doc(1100, 900);
+        let mut l = fill(Color::rgba(0.9, 0.3, 0.1, 0.6));
+        match case {
+            1 => l.blend = BlendMode::Multiply,
+            2 => l.mask = d.layers[1].children().and_then(|c| c[0].mask.clone()),
+            3 => l.clipped = true,
+            _ => {}
+        }
+        if case == 3 {
+            d.layers.push(solid_layer("base", Rect::new(150, 120, 900, 700), [0.1, 0.8, 0.4, 0.7]));
+        }
+        d.layers.push(l);
+        if case == 4 {
+            let mut board = Layer::group("Artboard 1", std::mem::take(&mut d.layers));
+            if let LayerContent::Group(g) = &mut board.content {
+                g.artboard = Some(photocraft_doc::Artboard::new(Rect::new(100, 50, 1000, 880)));
+            }
+            d.layers.push(board);
+        }
+        for b in [d.bounds(), Rect::new(-300, -77, 1700, 1300)] {
+            let reference = render_reduced_with(&d, b, 110, 90, None, 0, false, &mut ReducedStats::default());
+            let mut stats = ReducedStats::default();
+            let r = render_reduced_with(&d, b, 110, 90, None, 0, true, &mut stats);
+            assert!(stats.uniform, "case {case}");
+            assert!(r.px.iter().zip(&reference.px).all(|(a, b)| close4(*a, *b)), "case {case} {b:?}");
+        }
     }
 }
 

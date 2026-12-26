@@ -283,3 +283,5 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
   app test).
 - 2026-12-25: crop, Canvas Size and Reveal All always change the artboard with the image
   (UPSTREAM.md › Fixes from the full app test).
+- 2026-12-25: nothing to notice: the test for Solid Color layers matches how they are drawn now
+  (UPSTREAM.md › Fixes from the full app test).
