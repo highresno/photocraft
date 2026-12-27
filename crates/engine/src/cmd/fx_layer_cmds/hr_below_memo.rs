@@ -67,3 +67,12 @@ pub(super) fn composite(doc: &Document, below: &[Layer], area: Rect, contents: S
 pub(crate) fn purge() {
     BELOW.lock().unwrap_or_else(PoisonError::into_inner).clear();
 }
+
+/// `f` with no remembered picture to start from.
+#[cfg(test)]
+pub(super) fn without<R>(f: impl FnOnce() -> R) -> R {
+    let kept = std::mem::take(&mut *BELOW.lock().unwrap_or_else(PoisonError::into_inner));
+    let r = f();
+    *BELOW.lock().unwrap_or_else(PoisonError::into_inner) = kept;
+    r
+}

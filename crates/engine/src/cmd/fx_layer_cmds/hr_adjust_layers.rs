@@ -100,6 +100,11 @@ pub fn adopt(doc: &mut Document) {
             if let Some(l) = doc.layer_mut(id) {
                 *l = original;
             }
+            continue;
+        }
+        // Drawn per tile: the render made on the way is not shown, so it isn't kept.
+        if doc.layer(id).is_some_and(|l| super::draws_per_tile(doc, l)) {
+            super::set_render(doc, id, None);
         }
     }
 }

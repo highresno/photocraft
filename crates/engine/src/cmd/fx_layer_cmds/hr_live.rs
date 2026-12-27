@@ -307,6 +307,13 @@ pub(super) fn live_source(doc: &Document, sm: &SmartObject) -> FxSource {
 /// A duplicated layer gets a stack of its own first. Never fails the edit it follows: a stack
 /// that can't render keeps its previous pixels.
 pub(crate) fn refresh_live(doc: &mut Document) {
+    let wanted = refresh_live_now(doc);
+    crate::cmd::hr_live_job::run(doc, wanted);
+}
+
+/// fork(live-effects): [`refresh_live`] up to the renders that run in the background: what is left for them.
+pub(super) fn refresh_live_now(doc: &mut Document) -> super::Wanted {
+    let mut wanted = super::Wanted::default();
     // fork(live-effects): a smart object's filters get ids and masks too (one Effects list everywhere).
     fn smart_untidy(layers: &[Layer], out: &mut Vec<LayerId>) {
         for l in layers {
@@ -344,10 +351,9 @@ pub(crate) fn refresh_live(doc: &mut Document) {
     let mut ids = Vec::new();
     collect(&doc.layers, &mut ids);
     if ids.is_empty() {
-        return;
+        return wanted;
     }
     let mut seen = std::collections::HashSet::new();
-    let mut deferred = Vec::new(); // fork(live-effects): slow stacks render in the background (hr_live_async)
     for id in ids {
         let mut fresh = false;
         let Some(l) = doc.layer_mut(id) else { continue };
@@ -385,20 +391,24 @@ pub(crate) fn refresh_live(doc: &mut Document) {
         let Some(l) = doc.layer(id) else { continue };
         let stale = !hr_shown::shows_current(doc, l);
         if l.visible && (fresh || missing || stale) {
-            // fork(live-effects): a slow stack keeps its last render while a worker makes the new one; a stack
-            // that can't render says so in the status bar (UPSTREAM.md › Live Effects).
-            // A light effect that reads the whole picture never renders here, not even the first time.
-            let slow = l.effects.live.as_deref().is_some_and(|sm| (!missing || crate::cmd::hr_live_async::defer_first(sm)) && crate::cmd::hr_live_async::defer(sm));
-            if slow {
-                // fork(live-effects): while dragging, a rough render shows at once; the full one follows on
-                // release (hr_live_draft).
-                if let Some(px) = crate::cmd::hr_live_draft::render(doc, id) {
-                    if let Some(live) = doc.layer_mut(id).and_then(|l| l.effects.live.as_deref_mut()) {
-                        live.cache = Some(px);
-                    }
+            // fork(live-effects): in the app every stack renders in the background (hr_live_job), which waits for
+            // quick ones; the layer keeps its last render until then. A stack that can't render
+            // says so in the status bar (UPSTREAM.md › Live Effects).
+            if crate::cmd::hr_live_async::enabled() {
+                // It could not be rendered from this: the job tries again by itself.
+                if crate::cmd::hr_live_job::blocked(doc, l) {
                     continue;
                 }
-                deferred.push(id);
+                let slow = l.effects.live.as_deref().is_some_and(crate::cmd::hr_live_async::defer);
+                // fork(live-effects): while dragging, a rough render shows at once; the full one follows on
+                // release (hr_live_draft).
+                if slow && let Some(px) = crate::cmd::hr_live_draft::render(doc, id) {
+                    super::set_render(doc, id, Some(px));
+                    wanted.drafts.push(id);
+                    continue;
+                }
+                wanted.any = true;
+                wanted.slow |= slow;
                 continue;
             }
             let name = l.name.clone();
@@ -409,9 +419,7 @@ pub(crate) fn refresh_live(doc: &mut Document) {
             crate::cmd::hr_live_async::timed(contents, started.elapsed());
         }
     }
-    if !deferred.is_empty() {
-        crate::cmd::hr_live_async::schedule(doc, &deferred);
-    }
+    wanted
 }
 
 /// fork(live-effects): the visible layers of `doc` whose Effects show an older render than their pixels,

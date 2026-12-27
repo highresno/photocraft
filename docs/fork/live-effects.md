@@ -1,6 +1,6 @@
 # Live Effects core
 
-Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12-12
+Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12-27
 
 ## What Magnus sees
 
@@ -57,10 +57,12 @@ Slug: `live-effects` · Code tag: `fork(live-effects)` · Last reviewed: 2026-12
 - **Fill hides the layer, not its Effects** (Photoshop's Fill 0 % trick). (› Fill hides the layer…)
 - **Ignore Artboard Edges** (on by default) on Bevel & Emboss, Inner Shadow, Inner Glow, Satin,
   Stroke: the canvas edge is not an edge of the shape. (› Effects ignore artboard edges)
-- **Renders don't block**: slow stacks (≥120 ms) render on a worker while the old render stays;
+- **Renders don't block**: every stack that isn't quick renders on a worker while the old render
+  stays; a state shown a moment ago (an eye off and on) comes back without rendering;
   a rough reduced render shows while dragging; progress shows only in the canvas info pill, not
   a modal dialog. (› Live Effects › Background renders; › Effects work the same everywhere;
-  › Effect renders show no progress dialog; › Effects that stopped showing)
+  › Effect renders show no progress dialog; › Effects that stopped showing; › Adjustment Layers
+  never freeze the app)
 
 ## Why
 
@@ -104,14 +106,20 @@ open with their effects moved into the list.
   tests in `fx_layer_cmds/hr_perf_tests.rs` (also the ignored timing runs).
   Up-to-date check: `hr_shown` (stamp of every input). Background: `hr_live_async` (switched on
   only in `apps/photocraft/src/main.rs`; tests/CLI render inline; since 2026-12-18 whole-picture
-  looks always go there (`defer_first`), in their own (cores − 2) rayon pool after a 120 ms settle). Rough drag preview:
+  looks always go there (`defer_first`), in their own (cores − 2) rayon pool after a 120 ms settle). Since 2026-12-27 `hr_live_job` is the
+  one worker per document: bottom to top, on its own copy of the document, outdated renders
+  cancelled, failures retried; `hr_live_async` keeps the switch, `quick` (an edit waits up to 150 ms),
+  `finish` (before commands that bake pixels, `bakes`) and `install`. `fx_layer_cmds/hr_effect_shown.rs`
+  knows which render an Adjustment Layer shows (by its tiles) and remembers the last few. A cache
+  without tiles = not rendered: the picture below shows. Guards: `hr_background_tests.rs` (+ ignored
+  random sessions and timing runs). Rough drag preview:
   `hr_live_draft`. Fill split: `hr_fill_split` + doc `hr_fill`. Effect drag between layers:
   `hr_transfer` (`layer.liveEffects.transfer`).
   Adjustment Layers (2026-12-17): doc `hr_effect_layer.rs` (marker, `is_effect_layer`, the
   per-tile resolver registry), compose `hr_effect_layer.rs` (replace mix, hooked at the top of
   `composite_layer_plain` and `composite_atop_any`; guards in `native*.rs`, `uniform.rs`,
   `cmyk*.rs`, `extents.rs`, `content.rs`), gpu `plan/planner.rs` `hr_effect_layer` (LUT passes +
-  AdjMix per tile, else Lerp; CPU fallback otherwise), engine `fx_layer_cmds/hr_pointwise.rs`
+  AdjMix per tile, else Lerp in the layer's blend mode; `atop_any` for clipped ones), engine `fx_layer_cmds/hr_pointwise.rs`
   (which stacks draw per tile), `hr_below.rs` (what a layer sees: clip base, Pass Through),
   `hr_psd_bake.rs` (PSD), `refresh_effect_layers_while_painting` (from `brush_cmds.rs`), cache
   sizes `smart_cmds/hr_budget.rs`. `layer_multi_cmds/moves.rs` `clip_to_rect` keeps tiles that
@@ -140,9 +148,9 @@ open with their effects moved into the list.
 ## Files
 
 - **Own files** (delete on removal):
-  - engine: `cmd/fx_layer_cmds.rs`, `cmd/fx_layer_cmds/{hr_live,hr_free_order,hr_stage_ids,hr_shown,hr_transfer,hr_fill_split,hr_below_memo}.rs`,
-    tests `cmd/fx_layer_cmds/{hr_audit_tests,hr_canvas_edges_tests,hr_everywhere_tests,hr_group_fx_tests,hr_live_audit_tests,hr_stage_mask_tests,hr_perf_tests}.rs`,
-    `cmd/hr_live_async.rs`, `cmd/hr_live_draft.rs`, `cmd/smart_cmds/hr_incremental.rs`.
+  - engine: `cmd/fx_layer_cmds.rs`, `cmd/fx_layer_cmds/{hr_live,hr_free_order,hr_stage_ids,hr_shown,hr_transfer,hr_fill_split,hr_below_memo,hr_effect_shown}.rs`,
+    tests `cmd/fx_layer_cmds/{hr_audit_tests,hr_canvas_edges_tests,hr_everywhere_tests,hr_group_fx_tests,hr_live_audit_tests,hr_stage_mask_tests,hr_perf_tests,hr_background_tests}.rs`,
+    `cmd/hr_live_async.rs`, `cmd/hr_live_job.rs`, `cmd/hr_live_draft.rs`, `cmd/smart_cmds/hr_incremental.rs`.
   - doc: `src/hr_fill.rs`. compose: `src/hr_canvas_edges.rs`.
   - ui-egui: `panels/hr_fx_props.rs`, `panels/hr_fx_window.rs`, `panels/hr_fx_blend.rs`, `panels/hr_fx_rows.rs`,
     `panels/hr_fx_handles.rs`, `menus/hr_effects_tabs.rs`,

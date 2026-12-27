@@ -17,20 +17,20 @@ fn of_ram(share: usize, floor: usize, ceiling: usize) -> usize {
         .map_or(floor, |ram| (ram / share.max(1)).clamp(floor, ceiling.max(floor)))
 }
 
-/// Rendered stages: 1/16 of the RAM, 768 MB to 6 GB.
+/// Rendered stages: 1/20 of the RAM, 768 MB to 5 GB.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn stages() -> usize {
-    of_ram(16, 768 << 20, 6 * GB)
+    of_ram(20, 768 << 20, 5 * GB)
 }
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn stages() -> usize {
     256 << 20
 }
 
-/// Partial re-render memory: 1/8 of the RAM, 3 GB to 12 GB.
+/// Partial re-render memory: 1/10 of the RAM, 3 GB to 10 GB.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn incremental() -> usize {
-    of_ram(8, 3 * GB, 12 * GB)
+    of_ram(10, 3 * GB, 10 * GB)
 }
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn incremental() -> usize {
@@ -44,6 +44,17 @@ pub(crate) fn below() -> usize {
 }
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn below() -> usize {
+    128 << 20
+}
+
+/// Finished renders of Adjustment Layers' last few states (`fx_layer_cmds::hr_effect_shown`): 1/24 of
+/// the RAM, 768 MB to 4 GB (off and on for four layers at 24 MP on the smallest machine).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn renders() -> usize {
+    of_ram(24, 768 << 20, 4 * GB)
+}
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn renders() -> usize {
     128 << 20
 }
 

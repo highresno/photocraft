@@ -229,6 +229,8 @@ pub(crate) use rendering::display_source; // fork(smart-objects-io): Smart Objec
 use rendering::refresh_or_fail;
 pub(crate) use rendering::source_box;
 #[cfg(test)]
+pub(crate) use rendering::test_fail;
+#[cfg(test)]
 use rendering::{NativeDigests, blend_surfaces, place, render_in};
 
 /// fork(live-effects): render a smart filter stack (a layer's live filters) under a job's context

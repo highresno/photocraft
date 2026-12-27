@@ -40,7 +40,7 @@ use crate::{EngineError, Result, Session};
 
 const MAX_BACKGROUND_JOBS: usize = 16;
 
-type Authorization = fn(&str, &Value) -> Result<()>;
+pub(crate) type Authorization = fn(&str, &Value) -> Result<()>;
 
 thread_local! {
     // Smart-filter rendering has no Session argument. Carry the requesting session's gate
@@ -75,6 +75,11 @@ pub(crate) fn authorize_render_command(id: &str, params: &Value) -> Result<()> {
         Some(gate) => gate(id, params),
         None => Ok(()),
     }
+}
+
+/// fork(live-effects): the gate installed on this thread, to carry to a background render (hr_live_job).
+pub(crate) fn render_authorization() -> Option<Authorization> {
+    RENDER_AUTHORIZATION.with(std::cell::Cell::get)
 }
 
 /// Whether the work on this thread is done for an untrusted session (a gate is installed).
@@ -1807,6 +1812,10 @@ impl Session {
         // action it plays (a script step) must not flush the steps it ran so far into the action
         // being recorded, nor move the recording mark past the entries it is about to replace.
         let recording = if spec.journal && crate::actions_cmds::replayable(id) { self.actions.recording.take() } else { None };
+        // fork(live-effects): Flatten, Merge and the like never bake an effect that is still rendering.
+        if crate::cmd::hr_live_async::bakes(id) {
+            crate::cmd::hr_live_async::finish(self);
+        }
         let before = self.active().map(|st| (st.doc.clone(), st.revision));
         let docs_before: Vec<_> = self.docs.iter().map(|st| st.doc.id).collect();
         // Last-resort guard (AGENTS.md, Never crash): a command that panics anyway fails with an

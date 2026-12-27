@@ -324,7 +324,8 @@ pub fn preview(doc: &photocraft_doc::Document, id: LayerId, look: &Value) -> Res
     let l = out.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
     insert_stages(l, stages)?;
     refresh_stack(&mut out, id)?;
-    crate::fx_layer_cmds::refresh_all(&mut out);
+    // A passing picture, not the document: nothing of it goes to the background renders.
+    crate::cmd::hr_live_async::inline(|| crate::fx_layer_cmds::refresh_all(&mut out));
     Ok(out)
 }
 

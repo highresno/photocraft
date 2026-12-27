@@ -814,12 +814,9 @@ impl LiveStroke {
         let doc = std::sync::Arc::make_mut(&mut self.doc);
         let mut out = dmg;
         for g in groups {
-            // fork(live-effects): a slow stack waits for the stroke's end (hr_live_async) instead of stalling it.
-            if doc.layer(g).and_then(|l| l.effects.live.as_deref()).is_some_and(crate::cmd::hr_live_async::defer) {
-                continue;
-            }
+            // fork(live-effects): a slow stack waits for the stroke's end (hr_live_job) instead of stalling it.
             let before = doc.layer(g).and_then(|l| l.surface()).map_or(Rect::EMPTY, |s| s.content_bounds());
-            if !matches!(crate::fx_layer_cmds::refresh_live_layer(doc, g), Ok(true)) {
+            if !crate::cmd::hr_live_async::quick(doc, g) {
                 continue;
             }
             let after = doc.layer(g).and_then(|l| l.surface()).map_or(Rect::EMPTY, |s| s.content_bounds());
@@ -846,12 +843,9 @@ impl LiveStroke {
             return dmg;
         }
         // fork(live-effects): a slow stack waits for the stroke's end (hr_live_async) instead of stalling it.
-        if crate::cmd::hr_live_async::defer(sm) {
-            return dmg;
-        }
         let before = l.surface().map_or(Rect::EMPTY, |s| s.content_bounds());
         let doc = std::sync::Arc::make_mut(&mut self.doc);
-        if !matches!(crate::fx_layer_cmds::refresh_live_layer(doc, id), Ok(true)) {
+        if !crate::cmd::hr_live_async::quick(doc, id) {
             return dmg;
         }
         if local {

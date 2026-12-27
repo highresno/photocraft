@@ -130,13 +130,19 @@ pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
     let (canvas, fmt) = (stack_area(doc, sm), doc.pixel_format()); // fork(live-effects, artboards): its artboard
     let mut memos = MEMOS.lock().unwrap_or_else(PoisonError::into_inner);
     let light = format!("{:?}", doc.global_light);
-    if let Some(i) = memos.iter().position(|m| m.contents == sm.contents_id && m.canvas == canvas && m.fmt == fmt && m.light == light) {
+    // fork(live-effects): the last few pictures below keep their keys, so going back to one (an eye off and on,
+    // Undo) finds its render again (hr_effect_shown).
+    let same = |m: &Memo| m.contents == sm.contents_id && m.canvas == canvas && m.fmt == fmt && m.light == light;
+    if let Some(i) = memos.iter().rposition(|m| same(m) && crate::layer_multi_cmds::stack_pixels_equal(&m.below, below)) {
         let m = memos.remove(i);
-        if crate::layer_multi_cmds::stack_pixels_equal(&m.below, below) {
-            let key = m.key;
-            memos.push(m);
-            return Some(FxSource { key, below: below.to_vec(), raw: None, owner: None, area: canvas, contents: sm.contents_id });
-        }
+        let key = m.key;
+        memos.push(m);
+        return Some(FxSource { key, below: below.to_vec(), raw: None, owner: None, area: canvas, contents: sm.contents_id });
+    }
+    if memos.iter().filter(|m| same(m)).count() >= hr_effect_shown::PER_LAYER
+        && let Some(i) = memos.iter().position(same)
+    {
+        memos.remove(i);
     }
     let mut h = blake3::Hasher::new();
     h.update(MARKER.as_bytes());
@@ -151,10 +157,23 @@ pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
     Some(FxSource { key, below: below.to_vec(), raw: None, owner: None, area: canvas, contents: sm.contents_id })
 }
 
+/// fork(live-effects): forget the pictures below with these keys (their renders are gone, hr_effect_shown):
+/// they hold on to the pixels of layers since changed.
+fn forget_sources(keys: &[[u8; 32]]) {
+    if !keys.is_empty() {
+        MEMOS.lock().unwrap_or_else(PoisonError::into_inner).retain(|m| !keys.contains(&m.key));
+    }
+}
+
 /// fork(live-effects): what an Adjustment Layer's render is made from: the picture below it (its
 /// stage key, which changes when anything below changes) and its own list and masks. `None` for
 /// any other layer.
 pub(crate) fn effect_stamp(doc: &Document, l: &Layer) -> Option<[u8; 32]> {
+    effect_stamps(doc, l).map(|(_, stamp)| stamp)
+}
+
+/// [`effect_stamp`], with the key of the picture below in front.
+fn effect_stamps(doc: &Document, l: &Layer) -> Option<([u8; 32], [u8; 32])> {
     let LayerContent::Smart(sm) = &l.content else { return None };
     if !is_effect(sm) {
         return None;
@@ -172,27 +191,7 @@ pub(crate) fn effect_stamp(doc: &Document, l: &Layer) -> Option<[u8; 32]> {
         h.update(&id.to_le_bytes());
         h.update(&mask_fingerprint(m));
     }
-    Some(*h.finalize().as_bytes())
-}
-
-/// fork(live-effects): the stamp of the render each Adjustment Layer shows, by its contents.
-static SHOWN: Mutex<Vec<(SmartContentsId, [u8; 32])>> = Mutex::new(Vec::new());
-
-/// fork(live-effects): Adjustment Layer `id` of `doc` shows a render of its current inputs now.
-pub(crate) fn note_effect_shown(doc: &Document, id: LayerId) {
-    let Some(l) = doc.layer(id) else { return };
-    let (LayerContent::Smart(sm), Some(st)) = (&l.content, effect_stamp(doc, l)) else { return };
-    let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
-    shown.retain(|(c, _)| *c != sm.contents_id);
-    shown.push((sm.contents_id, st));
-    let over = shown.len().saturating_sub(MEMO_ENTRIES);
-    shown.drain(..over);
-}
-
-/// fork(live-effects): whether Adjustment Layer `l` shows a render of exactly its current inputs.
-fn shows_current_effect(doc: &Document, l: &Layer) -> bool {
-    let (LayerContent::Smart(sm), Some(st)) = (&l.content, effect_stamp(doc, l)) else { return true };
-    SHOWN.lock().unwrap_or_else(PoisonError::into_inner).iter().any(|(c, s)| *c == sm.contents_id && *s == st)
+    Some((src.key, *h.finalize().as_bytes()))
 }
 
 /// fork(live-effects): whether Adjustment Layer `l` draws per tile (hr_pointwise): nothing to render.
@@ -203,20 +202,37 @@ pub(crate) fn draws_per_tile(doc: &Document, l: &Layer) -> bool {
 /// fork(live-effects): the visible Adjustment Layers of `doc` that show an older render than their
 /// inputs call for (what [`refresh_all`] would render), without rendering them.
 pub(crate) fn stale_effect_layers(doc: &Document) -> Vec<LayerId> {
-    doc.walk().into_iter().filter(|(_, _, l)| l.visible && is_effect_layer(l) && !draws_per_tile(doc, l) && !shows_current_effect(doc, l)).map(|(_, _, l)| l.id).collect()
+    doc.walk().into_iter().filter(|(_, _, l)| l.visible && is_effect_layer(l) && !draws_per_tile(doc, l) && !hr_effect_shown::shows_current(doc, l)).map(|(_, _, l)| l.id).collect()
 }
 
-/// Re-render every visible effect layer of `doc` whose layers below changed, bottom to top (an
-/// effect layer above another sees its new pixels). A duplicated effect layer gets contents of
-/// its own first, so each one follows its own layers below. Never fails the edit it follows: an
-/// effect that can't render keeps the layer's previous pixels.
+/// Bring every visible effect layer of `doc` whose layers below changed up to date, bottom to top
+/// (an effect layer above another sees its new pixels). A duplicated effect layer gets contents
+/// of its own first, so each one follows its own layers below. In the app the renders run in the
+/// background (hr_live_job): this waits for quick ones only. Never fails the edit it follows: an
+/// effect that can't render leaves the layers below showing without it.
 pub(crate) fn refresh_all(doc: &mut Document) {
     hr_pointwise::register(); // fork(live-effects)
     // Live filters first: an effect layer above sees what they show.
-    refresh_live(doc);
-    if !any(doc) {
-        return;
+    let mut wanted = refresh_live_now(doc);
+    if any(doc) {
+        refresh_effect_layers(doc, &mut wanted);
     }
+    crate::cmd::hr_live_job::run(doc, wanted);
+}
+
+/// fork(live-effects): the Effects an edit left to the background job.
+#[derive(Default)]
+pub(crate) struct Wanted {
+    /// Something has to be rendered.
+    pub any: bool,
+    /// One of them is known to be slow: don't wait for it.
+    pub slow: bool,
+    /// Layers showing a rough render while the pointer is held (hr_live_draft): not now.
+    pub drafts: Vec<LayerId>,
+}
+
+/// The Adjustment Layers' part of [`refresh_all`].
+fn refresh_effect_layers(doc: &mut Document, wanted: &mut Wanted) {
     // Ids in compositing order: a group's children before the layers above the group.
     fn collect(layers: &[Layer], out: &mut Vec<(LayerId, SmartContentsId, bool)>) {
         for l in layers {
@@ -233,25 +249,22 @@ pub(crate) fn refresh_all(doc: &mut Document) {
     let mut found = Vec::new();
     collect(&doc.layers, &mut found);
     let mut seen = std::collections::HashSet::new();
-    let mut deferred = Vec::new();
     for (id, contents, visible) in found {
-        let mut fresh = false;
         if !seen.insert(contents) {
             // A duplicate: give it contents of its own.
             if let Some(LayerContent::Smart(sm)) = doc.layer_mut(id).map(|l| &mut l.content) {
                 sm.contents_id = SmartContentsId::fresh();
                 seen.insert(sm.contents_id);
-                fresh = true;
             }
         }
-        // An effect layer has no placement of its own: a move or transform is undone.
+        // An effect layer has no placement of its own: a move or transform is undone. (Its render
+        // moved with it, so it no longer counts as the one recorded.)
         if let Some(LayerContent::Smart(sm)) = doc.layer_mut(id).map(|l| &mut l.content)
             && (sm.transform != Affine::IDENTITY || sm.perspective.is_some() || sm.warp.is_some())
         {
             sm.transform = Affine::IDENTITY;
             sm.perspective = None;
             sm.warp = None;
-            fresh = true;
         }
         if !visible {
             continue;
@@ -268,33 +281,58 @@ pub(crate) fn refresh_all(doc: &mut Document) {
             }
             continue;
         }
-        let LayerContent::Smart(sm) = &l.content else { continue };
-        let (contents, empty) = (sm.contents_id, sm.cache.as_ref().is_none_or(|c| c.tile_count() == 0));
-        if !(fresh || empty || !shows_current_effect(doc, l)) {
+        if hr_effect_shown::shows_current(doc, l) {
             continue;
         }
-        // fork(live-effects): a slow list keeps its last render while a worker makes the new one, with a
-        // rough one at once while dragging (UPSTREAM.md › Adjustment Layers render in the background).
-        // A light effect that reads the whole picture never renders here, not even the first time.
-        let first = crate::cmd::hr_live_async::defer_first(sm);
-        if ((!empty && !fresh) || first) && crate::cmd::hr_live_async::defer(sm) {
-            if let Some(px) = crate::cmd::hr_live_draft::render(doc, id) {
-                if let Some(LayerContent::Smart(sm)) = doc.layer_mut(id).map(|l| &mut l.content) {
-                    sm.cache = Some(px);
-                }
+        // fork(live-effects): it has shown this before (an eye off and on): no render needed.
+        if let Some(px) = hr_effect_shown::remembered(doc, l) {
+            set_render(doc, id, Some(px));
+            continue;
+        }
+        let LayerContent::Smart(sm) = &l.content else { continue };
+        if crate::cmd::hr_live_async::enabled() {
+            // It could not be rendered from this: the job tries again by itself.
+            if crate::cmd::hr_live_job::blocked(doc, l) {
                 continue;
             }
-            deferred.push(id);
+            // fork(live-effects): the last render stays until the new one lands (none yet: the layers below show
+            // without the effect), with a rough one at once while dragging (UPSTREAM.md ›
+            // Adjustment Layers render in the background).
+            let slow = crate::cmd::hr_live_async::defer(sm);
+            if slow && let Some(px) = crate::cmd::hr_live_draft::render(doc, id) {
+                set_render(doc, id, Some(px));
+                wanted.drafts.push(id);
+                continue;
+            }
+            wanted.any = true;
+            wanted.slow |= slow;
             continue;
         }
-        let started = web_time::Instant::now();
-        if matches!(crate::smart_cmds::refresh(doc, id), Ok(true)) {
-            note_effect_shown(doc, id);
+        let name = l.name.clone();
+        match crate::smart_cmds::refresh(doc, id) {
+            Ok(true) => {}
+            Ok(false) => set_render(doc, id, None),
+            Err(e) => {
+                crate::cmd::hr_live_async::note_error(&name, &e);
+                set_render(doc, id, None);
+            }
         }
-        crate::cmd::hr_live_async::timed(contents, started.elapsed());
     }
-    if !deferred.is_empty() {
-        crate::cmd::hr_live_async::schedule(doc, &deferred);
+}
+
+/// fork(live-effects): put render `px` of layer `id`'s Effects where the layer shows it. `None`: they could
+/// not be rendered, so an Adjustment Layer lets the layers below show and any other layer shows
+/// its own pixels, never an old picture that hides what is there now.
+pub(crate) fn set_render(doc: &mut Document, id: LayerId, px: Option<Surface>) {
+    let fmt = doc.pixel_format();
+    let Some(l) = doc.layer_mut(id) else { return };
+    match &mut l.content {
+        LayerContent::Smart(sm) if is_effect(sm) => sm.cache = Some(px.unwrap_or_else(|| Surface::new(fmt))),
+        _ => {
+            if let Some(live) = l.effects.live.as_deref_mut() {
+                live.cache = px;
+            }
+        }
     }
 }
 
@@ -306,19 +344,11 @@ pub(crate) fn refresh_effect_layers_while_painting(doc: &mut Document) -> Rect {
     let mut out = Rect::EMPTY;
     for id in stale_effect_layers(doc) {
         let Some(LayerContent::Smart(sm)) = doc.layer(id).map(|l| &l.content) else { continue };
-        let (contents, before) = (sm.contents_id, sm.cache.clone());
-        if crate::cmd::hr_live_async::defer(sm) {
+        let before = sm.cache.clone();
+        // fork(live-effects): one that turns out slow is not waited for: its rough version shows instead.
+        if !crate::cmd::hr_live_async::quick(doc, id) {
             let Some(px) = crate::cmd::hr_live_draft::render(doc, id) else { continue };
-            if let Some(LayerContent::Smart(sm)) = doc.layer_mut(id).map(|l| &mut l.content) {
-                sm.cache = Some(px);
-            }
-        } else {
-            let started = web_time::Instant::now();
-            if !matches!(crate::smart_cmds::refresh(doc, id), Ok(true)) {
-                continue;
-            }
-            crate::cmd::hr_live_async::timed(contents, started.elapsed());
-            note_effect_shown(doc, id);
+            set_render(doc, id, Some(px));
         }
         let Some(LayerContent::Smart(sm)) = doc.layer(id).map(|l| &l.content) else { continue };
         let changed = match (&before, &sm.cache) {
@@ -379,8 +409,8 @@ fn new_effect_layer(s: &mut Session, p: &Value) -> Result<Value> {
         let name = name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| doc.next_layer_name("Adjustment Layer"));
         let mut layer = effect_layer(doc, &name);
         crate::commands::mask_new_layer(doc, &mut layer, p, NEW, false)?;
+        // No effects yet: it draws per tile, there is nothing to render.
         let id = crate::layer_place::insert_new(doc, *active, layer, crate::layer_place::Place::Auto);
-        crate::smart_cmds::refresh(doc, id)?;
         *active = Some(id);
         Ok(id)
     })?;
@@ -462,6 +492,7 @@ pub fn specs() -> Vec<CommandSpec> {
 // fork(live-effects): the rest of the Effects engine, one file per concern (UPSTREAM.md › Live Effects).
 mod hr_live; // live filters on pixel, type, shape, group and fill layers
 mod hr_below; // fork(live-effects): clipped and pass-through Adjustment Layers
+pub(crate) mod hr_effect_shown; // fork(live-effects): which render an Adjustment Layer shows, and the last few
 mod hr_below_memo; // the picture under an Adjustment Layer, redrawn where it changed
 mod hr_free_order; // layer effects as stages between filters
 mod hr_stage_ids; // stage ids and per-effect masks
@@ -493,9 +524,12 @@ mod hr_everywhere_tests; // fork(live-effects): every effect on every kind of la
 #[cfg(test)]
 mod hr_perf_tests; // fork(live-effects): timing runs for long Effects lists
 #[cfg(test)]
+mod hr_background_tests; // fork(live-effects): Adjustment Layers rendered in the background, as in the app
+#[cfg(test)]
 mod hr_effect_layer_tests; // fork(live-effects): Adjustment Layers replace, clip and draw per tile
 
 /// fork(live-effects): forget the remembered pictures under Adjustment Layers (Edit › Purge).
 pub(crate) fn purge_below() {
     hr_below_memo::purge();
+    hr_effect_shown::purge();
 }

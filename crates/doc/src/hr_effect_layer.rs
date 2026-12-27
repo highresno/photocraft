@@ -37,12 +37,19 @@ pub fn register_pointwise(f: Pointwise) {
     let _ = POINTWISE.set(f);
 }
 
-/// [`Pointwise`] for Adjustment Layer `l`: `None` for any other layer, or when nothing is registered.
+/// [`Pointwise`] for Adjustment Layer `l`, or no adjustments at all while it has no render to show
+/// (a render always has a tile). `None` for any other layer, and when its render is what shows.
 pub fn pointwise(l: &Layer, mode: ColorMode) -> Option<Arc<[Adjustment]>> {
     if !is_effect_layer(l) {
         return None;
     }
-    (POINTWISE.get()?)(l, mode)
+    let resolved = POINTWISE.get().and_then(|resolve| resolve(l, mode));
+    // Not rendered yet, or it couldn't be: the picture below shows as it is, instead of being
+    // replaced by nothing (UPSTREAM.md › Adjustment Layers never freeze the app).
+    if resolved.is_none() && matches!(&l.content, LayerContent::Smart(sm) if sm.cache.as_ref().is_none_or(|c| c.tile_count() == 0)) {
+        return Some(Arc::from([]));
+    }
+    resolved
 }
 
 /// Whether `l` is an Adjustment Layer of plain colour adjustments only: like an adjustment layer,

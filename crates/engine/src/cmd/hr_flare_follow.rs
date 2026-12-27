@@ -235,8 +235,8 @@ pub(crate) fn translate(before: &Document, doc: &mut Document, ids: &[LayerId], 
             }
         }
         // fork(live-effects): a slow stack is left stale: the background render picks it up (hr_live_async).
-        if changed && !doc.layer(id).and_then(|l| l.effects.live.as_deref()).is_some_and(crate::cmd::hr_live_async::defer) {
-            let _ = crate::fx_layer_cmds::refresh_live_layer(doc, id);
+        if changed {
+            crate::cmd::hr_live_async::quick(doc, id);
         }
     }
 }
@@ -299,9 +299,7 @@ pub(crate) fn follow(before: &Document, doc: &mut Document) {
     }
     for id in changed {
         // fork(live-effects): a slow stack is left stale: the background render picks it up (hr_live_async).
-        if !doc.layer(id).and_then(|l| l.effects.live.as_deref()).is_some_and(crate::cmd::hr_live_async::defer) {
-            let _ = crate::fx_layer_cmds::refresh_live_layer(doc, id);
-        }
+        crate::cmd::hr_live_async::quick(doc, id);
     }
 }
 

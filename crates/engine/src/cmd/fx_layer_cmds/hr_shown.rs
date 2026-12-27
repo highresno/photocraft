@@ -74,7 +74,7 @@ pub(crate) fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
 }
 
 /// `s` by its format and tiles' addresses (no pixel reads), with the tiles it names.
-fn print(s: &Surface) -> ([u8; 32], Vec<Weak<Tile>>) {
+pub(super) fn print(s: &Surface) -> ([u8; 32], Vec<Weak<Tile>>) {
     let mut h = blake3::Hasher::new();
     h.update(format!("{:?}", s.format()).as_bytes());
     for v in s.default_pixel() {

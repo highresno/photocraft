@@ -1,20 +1,19 @@
 //! fork(live-effects): live Effects that take long to render run on a worker thread (UPSTREAM.md › Live
 //! Effects › Background renders).
 //!
-//! After an edit, [`crate::fx_layer_cmds::refresh_live`] renders every stale Effects stack before
-//! the edit returns. A stack whose last render took [`SLOW`] or more is handed to [`schedule`]
-//! instead: the layer keeps showing its previous render while a worker renders a snapshot of the
-//! document, and [`install`] (called from [`crate::Session::poll_jobs`], every frame) puts the
-//! result in, as no history step, when the layer's inputs are still the ones it was rendered
-//! from. Anything else that leaves a stack stale (Undo, Redo, a newer edit) is found by the same
-//! poll and scheduled too. A render that fails is reported through [`take_notice`].
+//! After an edit, [`crate::fx_layer_cmds::refresh_all`] hands every stale Effects stack to the document's one
+//! background worker ([`super::hr_live_job`]) and waits only a moment, for the quick ones. A slow
+//! stack keeps showing its previous render until [`install`] (called from
+//! [`crate::Session::poll_jobs`], every frame) puts the new one in, as no history step, when the
+//! layer's inputs are still the ones it was rendered from. Anything else that leaves a stack
+//! stale (Undo, Redo) is found by the same poll. A render that fails is reported through
+//! [`take_notice`].
 //!
 //! Only the app switches this on ([`set_enabled`]); tests, the CLI and scripts render inline as
 //! before, so every command still returns with its pixels final.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -24,29 +23,17 @@ use photocraft_raster::Surface;
 use crate::Session;
 use crate::fx_layer_cmds as fx;
 
-/// A stack that took this long to render is rendered in the background from then on.
-const SLOW: Duration = Duration::from_millis(120);
+/// A stack that took this long to render is not waited for from then on.
+pub(super) const SLOW: Duration = Duration::from_millis(120);
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 /// The last render time of each stack, by its contents id.
 static TIMES: Mutex<Option<HashMap<SmartContentsId, Duration>>> = Mutex::new(None);
-static PENDING: Mutex<Vec<Pending>> = Mutex::new(Vec::new());
 static NOTICE: Mutex<Option<String>> = Mutex::new(None);
 /// A worker's answer: the new render, `None` when the layer has no stack any more.
 pub(crate) type Rendered = Result<Option<Surface>, String>;
 /// The active document state [`install`] last looked for stale stacks in.
 static LAST_SCAN: Mutex<Option<(DocId, u64, usize)>> = Mutex::new(None);
-
-struct Pending {
-    doc: DocId,
-    layer: LayerId,
-    /// What the render was made from ([`stamp`]).
-    stamp: [u8; 32],
-    /// The layer as it was: keeps the tiles the stamp names by address alive.
-    _pin: Layer,
-    ctx: crate::jobs::JobCtx,
-    rx: Receiver<Rendered>,
-}
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -66,6 +53,24 @@ thread_local! {
 thread_local! {
     /// This thread wants its renders finished when the call returns.
     static INLINE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Background renders for this test's thread.
+#[cfg(test)]
+pub(crate) fn test_on(on: bool) {
+    TEST_ON.with(|c| c.set(on));
+}
+
+/// The layers rendered since the last call, by document.
+#[cfg(test)]
+static RENDERS: Mutex<Vec<(DocId, LayerId)>> = Mutex::new(Vec::new());
+
+#[cfg(test)]
+pub(crate) fn test_renders(doc: DocId) -> Vec<LayerId> {
+    let mut all = lock(&RENDERS);
+    let mine = all.iter().filter(|(d, _)| *d == doc).map(|(_, l)| *l).collect();
+    all.retain(|(d, _)| *d != doc);
+    mine
 }
 
 /// Run `f` with background renders off for this thread: every Effects stack it refreshes is final
@@ -88,9 +93,10 @@ pub(crate) fn enabled() -> bool {
     ENABLED.load(Ordering::SeqCst)
 }
 
-/// Whether a render is running in the background (the app keeps drawing frames until it lands).
+/// Whether a render is running in the background, or a failed one waits for its next try (the app
+/// keeps drawing frames until it lands).
 pub fn busy() -> bool {
-    !lock(&PENDING).is_empty()
+    super::hr_live_job::busy()
 }
 
 /// The latest "an effect could not be shown" message, once, for the status bar.
@@ -134,10 +140,6 @@ fn heavy(sm: &photocraft_doc::SmartObject) -> bool {
         })
 }
 
-/// Waited before a background render starts: a newer change within it replaces the render
-/// before any work is done (typing a value, a key held down, a slider stepped by the wheel).
-const SETTLE: Duration = Duration::from_millis(120);
-
 /// fork(live-effects): background renders run on their own threads, a few fewer than the
 /// computer has, so the canvas and the panels always have cores to draw with while a slow effect
 /// renders (UPSTREAM.md › Live Effects › Background renders).
@@ -155,7 +157,7 @@ fn pool() -> Option<&'static rayon::ThreadPool> {
 }
 
 /// What layer `l`'s Effects render from (fork(live-effects): shared with the up-to-date check, hr_shown).
-fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
+pub(super) fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
     // fork(live-effects): an Adjustment Layer's render follows the layers below it too.
     fx::effect_stamp(doc, l).unwrap_or_else(|| fx::hr_shown::stamp(doc, l))
 }
@@ -163,7 +165,11 @@ fn stamp(doc: &Document, l: &Layer) -> [u8; 32] {
 /// Layer `id`'s Effects rendered from `snapshot` on the effects' own threads (fork(pixel-effects):
 /// shared with the full-quality GPU renders while dragging, hr_live_gpu_drag).
 pub(crate) fn render_layer(snapshot: &Document, id: LayerId, ctx: &crate::jobs::JobCtx) -> Rendered {
+    #[cfg(test)]
+    lock(&RENDERS).push((snapshot.id, id));
+    let gate = crate::jobs::render_authorization();
     let render = || {
+        let _gate = crate::jobs::render_authorization_scope(gate);
         let mut d = snapshot.clone();
         let started = web_time::Instant::now();
         // fork(live-effects): an Adjustment Layer renders its own list over the layers below it.
@@ -188,66 +194,110 @@ pub(crate) fn render_layer(snapshot: &Document, id: LayerId, ctx: &crate::jobs::
     }
 }
 
-/// Render the Effects of `ids` in `doc` on a worker, replacing any render still running for them.
-pub(crate) fn schedule(doc: &Document, ids: &[LayerId]) {
-    let snapshot = std::sync::Arc::new(doc.clone());
-    let mut pending = lock(&PENDING);
-    for &id in ids {
-        let Some(l) = doc.layer(id) else { continue };
-        let st = stamp(doc, l);
-        if pending.iter().any(|p| p.doc == doc.id && p.layer == id && p.stamp == st) {
-            continue;
+/// The longest [`quick`] waits.
+const QUICK: Duration = Duration::from_millis(150);
+
+/// Bring layer `id`'s Effects in `doc` up to date now if that is quick: `false`, with the layer as
+/// it was, when the stack is known to be slow, turns out to be, or can't render. For work that
+/// goes on step by step on the app's own thread (a brush stroke), where nothing puts a later
+/// render in. Tests and the CLI render it however long it takes.
+pub(crate) fn quick(doc: &mut Document, id: LayerId) -> bool {
+    let Some(l) = doc.layer(id) else { return false };
+    let sm = match &l.content {
+        photocraft_doc::LayerContent::Smart(sm) if fx::is_effect(sm) => sm,
+        _ => match l.effects.live.as_deref() {
+            Some(sm) => sm,
+            None => return false,
+        },
+    };
+    if !enabled() {
+        return matches!(crate::smart_cmds::refresh(doc, id), Ok(true));
+    }
+    let contents = sm.contents_id;
+    let Some(pool) = pool().filter(|_| !defer(sm)) else { return false };
+    let (tx, rx) = std::sync::mpsc::channel();
+    let ctx = crate::jobs::JobCtx::new();
+    let gate = crate::jobs::render_authorization();
+    let (snapshot, theirs) = (doc.clone(), ctx.clone());
+    pool.spawn(move || {
+        let _gate = crate::jobs::render_authorization_scope(gate);
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| render_layer(&snapshot, id, &theirs)));
+        let _ = tx.send(r.unwrap_or_else(|_| Err("an internal error (logged)".into())));
+    });
+    match rx.recv_timeout(QUICK) {
+        Ok(Ok(Some(px))) => {
+            fx::set_render(doc, id, Some(px));
+            fx::hr_shown::note(doc, id);
+            fx::hr_effect_shown::note(doc, id);
+            true
         }
-        // A newer state of the same layer: the older render is of no use any more.
-        pending.retain(|p| {
-            let old = p.doc == doc.id && p.layer == id;
-            if old {
-                p.ctx.cancel();
-            }
-            !old
-        });
-        let ctx = crate::jobs::JobCtx::new();
-        let (tx, rx) = std::sync::mpsc::channel();
-        let work = {
-            let (ctx, snapshot) = (ctx.clone(), snapshot.clone());
-            move || {
-                // A newer change cancels this one while it waits.
-                let settle = web_time::Instant::now();
-                while settle.elapsed() < SETTLE {
-                    if ctx.cancelled() {
-                        return;
-                    }
-                    std::thread::sleep(Duration::from_millis(10));
-                }
-                let _ = tx.send(render_layer(&snapshot, id, &ctx));
-            }
-        };
-        if std::thread::Builder::new().name("photo-live-effects".into()).spawn(work).is_err() {
-            continue;
+        Ok(_) => false,
+        Err(_) => {
+            ctx.cancel();
+            timed(contents, QUICK);
+            false
         }
-        pending.push(Pending { doc: doc.id, layer: id, stamp: st, _pin: l.clone(), ctx, rx });
     }
 }
 
-/// Put finished background renders into their documents, and schedule any stack of the active
+/// Finish the active document's Effects now, however long it takes: for a command that turns what
+/// the layers show into pixels (Flatten Image, Merge, Rasterize, Copy Merged).
+pub(crate) fn finish(s: &mut Session) {
+    if !enabled() {
+        return;
+    }
+    let Some(state) = s.active() else { return };
+    if s.job_on(state.doc.id).is_some() || super::hr_live_job::stale(&state.doc).is_empty() {
+        return;
+    }
+    let mut doc = (*state.doc).clone();
+    inline(|| fx::refresh_all(&mut doc));
+    if let Some(state) = s.active_mut() {
+        replace(state, doc);
+    }
+}
+
+/// Whether command `id` turns what the layers show into pixels, or reads it as a whole.
+pub(crate) fn bakes(id: &str) -> bool {
+    const BAKES: [&str; 12] = [
+        "layer.flatten",
+        "layer.merge",
+        "layer.stamp",
+        "layer.rasterize",
+        "layer.smartObjects.convert",
+        "layer.smartObjects.rasterize",
+        "type.rasterize",
+        "edit.copyMerged",
+        "edit.definePattern",
+        "image.applyImage",
+        "image.calculations",
+        "image.mode.",
+    ];
+    BAKES.iter().any(|b| id.starts_with(b))
+}
+
+/// `doc`, which differs from `state`'s only in what its Effects show, in its place: no history step,
+/// and not a change to save.
+fn replace(state: &mut crate::DocState, doc: Document) {
+    let clean = state.saved_revision == state.revision;
+    let before = std::mem::replace(&mut state.doc, std::sync::Arc::new(doc));
+    state.revision += 1;
+    if clean {
+        state.saved_revision = state.revision;
+    }
+    state.last_damage = crate::layer_multi_cmds::step_damage(&before, &state.doc);
+}
+
+/// Put finished background renders into their documents, and start on any stack of the active
 /// document left stale (by Undo, Redo or an edit made while a render ran).
 pub(crate) fn install(s: &mut Session) {
     if !enabled() {
         return;
     }
-    let mut done: Vec<(DocId, LayerId, [u8; 32], Rendered)> = Vec::new();
-    {
-        let mut pending = lock(&PENDING);
-        pending.retain(|p| match p.rx.try_recv() {
-            Ok(r) => {
-                done.push((p.doc, p.layer, p.stamp, r));
-                false
-            }
-            Err(TryRecvError::Empty) => true,
-            Err(TryRecvError::Disconnected) => false,
-        });
-    }
-    for (doc_id, layer, st, r) in done {
+    let mut done = super::hr_live_job::finished(|id| s.docs.iter().any(|d| d.doc.id == id));
+    while let Some(doc_id) = done.first().map(|(d, _)| *d) {
+        let (mine, rest): (Vec<_>, Vec<_>) = done.into_iter().partition(|(d, _)| *d == doc_id);
+        done = rest;
         // fork(live-effects): a render that can't go in now is not lost: the next poll looks for stale stacks
         // again (before, the stack counted as rendered and its effects stayed missing).
         if s.job_on(doc_id).is_some() {
@@ -255,42 +305,21 @@ pub(crate) fn install(s: &mut Session) {
             continue;
         }
         let Some(state) = s.docs.iter_mut().find(|d| d.doc.id == doc_id) else { continue };
-        let Some(l) = state.doc.layer(layer) else { continue };
-        if stamp(&state.doc, l) != st {
-            *lock(&LAST_SCAN) = None;
-            continue;
-        }
-        let px = match r {
-            Ok(Some(px)) => px,
-            Ok(None) => continue,
-            Err(e) => {
-                if e != "cancelled" {
-                    note_error(&l.name, &e);
-                }
-                continue;
-            }
-        };
         let mut doc = (*state.doc).clone();
-        match doc.layer_mut(layer).map(|l| (&mut l.content, &mut l.effects)) {
-            // fork(live-effects): an Adjustment Layer shows its render as its contents.
-            Some((photocraft_doc::LayerContent::Smart(sm), _)) if fx::is_effect(sm) => sm.cache = Some(px),
-            Some((_, effects)) => {
-                if let Some(live) = effects.live.as_deref_mut() {
-                    live.cache = Some(px);
-                }
+        let mut changed = false;
+        for (_, d) in mine {
+            if super::hr_live_job::apply(&mut doc, d) {
+                changed = true;
+            } else {
+                *lock(&LAST_SCAN) = None;
             }
-            None => {}
         }
-        fx::hr_shown::note(&doc, layer); // fork(live-effects): the layer shows this render now
-        fx::note_effect_shown(&doc, layer); // fork(live-effects): an Adjustment Layer too
-        let doc = std::sync::Arc::new(doc);
-        let clean = state.saved_revision == state.revision;
-        let before = std::mem::replace(&mut state.doc, doc);
-        state.revision += 1;
-        if clean {
-            state.saved_revision = state.revision;
+        if changed {
+            replace(state, doc);
         }
-        state.last_damage = crate::layer_multi_cmds::step_damage(&before, &state.doc);
+    }
+    if super::hr_live_job::retries_due() {
+        *lock(&LAST_SCAN) = None;
     }
     // Stacks left stale in the active document, looked for once per change of it.
     let Some(state) = s.active() else { return };
@@ -310,11 +339,22 @@ pub(crate) fn install(s: &mut Session) {
         }
         *last = Some(now);
     }
-    let mut stale = fx::stale_live(&state.doc);
-    stale.extend(fx::stale_effect_layers(&state.doc)); // fork(live-effects): Adjustment Layers too
-    if !stale.is_empty() {
-        let doc = state.doc.clone();
-        schedule(&doc, &stale);
+    if super::hr_live_job::stale(&state.doc).is_empty() {
+        return;
+    }
+    // Undo of an eye click: the renders of that state are still known. Lowest first, since each
+    // one decides what the layers above it are made from.
+    let mut doc = (*state.doc).clone();
+    let mut changed = false;
+    while let Some((id, px)) = super::hr_live_job::stale(&doc).into_iter().next().and_then(|id| Some((id, fx::hr_effect_shown::remembered(&doc, doc.layer(id)?)?))) {
+        fx::set_render(&mut doc, id, Some(px));
+        changed = true;
+    }
+    if !super::hr_live_job::stale(&doc).is_empty() {
+        super::hr_live_job::start(&doc, Vec::new(), true);
+    }
+    if changed && let Some(state) = s.active_mut() {
+        replace(state, doc);
     }
 }
 

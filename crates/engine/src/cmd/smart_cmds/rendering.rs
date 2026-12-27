@@ -367,6 +367,18 @@ fn look_mix(mixes: &[LookMix], i: usize, before: Option<&Surface>, out: Surface)
     }
 }
 
+/// Documents whose stacks fail to render, for tests of what shows then.
+#[cfg(test)]
+static FAILING: std::sync::Mutex<Vec<photocraft_doc::DocId>> = std::sync::Mutex::new(Vec::new());
+#[cfg(test)]
+pub(crate) fn test_fail(doc: photocraft_doc::DocId, on: bool) {
+    let mut failing = FAILING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    failing.retain(|d| *d != doc);
+    if on {
+        failing.push(doc);
+    }
+}
+
 /// [`render`], reporting progress per smart filter to `ctx` and stopping between filters once it
 /// is cancelled. Gives the same pixels as [`apply_smart_filters`] on the placed source, but
 /// starts from the deepest stage of the stack already rendered (see [`stack_cache`]).
@@ -375,6 +387,10 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     // stages too: a trusted UI render may have populated this process-wide cache earlier.
     for filter in sm.smart_filters.iter().filter(|f| sm.filters_enabled && f.visible) {
         crate::jobs::authorize_render_command(&filter.command, &filter.params)?;
+    }
+    #[cfg(test)]
+    if FAILING.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&doc.id) {
+        return Err(other("not enough working memory"));
     }
     let Some((name, bytes)) = source_bytes(&doc.metadata, &sm.source) else { return Ok(None) };
     let bytes = display_source(sm, &bytes);
@@ -666,6 +682,12 @@ pub(super) fn render_in(doc: &Document, sm: &SmartObject, ctx: &JobCtx) -> Resul
     // glow) stops at the board's edge (UPSTREAM.md › Layers render only inside their artboard).
     if !sm.is_live() && crate::fx_layer_cmds::is_effect(sm) {
         crate::layer_multi_cmds::clip_to_rect(&mut out, board);
+        // An Adjustment Layer without a single tile counts as not rendered yet (the layers below
+        // show); a render that came out empty keeps one clear tile.
+        if out.tile_count() == 0 {
+            let clear = out.solid_tile(&out.default_pixel());
+            out.put_tiles([(photocraft_geom::TileCoord { tx: 0, ty: 0 }, clear)]);
+        }
     }
     Ok(Some(out))
 }
@@ -745,6 +767,7 @@ fn refresh_in(doc: &mut Document, id: LayerId, ctx: &JobCtx) -> Result<bool> {
     let ok = refresh_layer_in(doc, &mut l, ctx)?;
     if ok && let Some(dst) = doc.layer_mut(id) {
         dst.content = l.content;
+        crate::fx_layer_cmds::hr_effect_shown::note(doc, id); // fork(live-effects): an Adjustment Layer shows this now
     }
     Ok(ok)
 }

@@ -40,6 +40,39 @@ asks for a round.
 
 ## Local changes
 
+### Adjustment Layers never freeze the app (since 2026-12-27)
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
+- What: switching an Adjustment Layer, its effects or a layer below it off and on answers at once;
+  the picture follows a moment later, and at once when that state was shown a little while ago.
+  Every effect that isn't quick renders in the background, the first time too. After Undo the
+  layer shows the right picture (it could keep an older one, which hid content pasted below it).
+  When an effect can't be rendered (too little memory, say) the layers below show without it, the
+  app says so once and tries again by itself; it used to keep the old picture for good. Distort
+  effects and other effects with a place on the image stay put when something below is hidden. A
+  soft mask on an Adjustment Layer counts once (it counted twice, so soft edges came out too thin).
+  Clipped ones and ones with a blend mode draw on the graphics card (they sent the whole canvas to
+  the slow compositor).
+- Why: Magnus (2026-12-27, "de tar mye slag nå, og crasher nesten hvis man skrur de av og på",
+  then "Ja, rett alt" to the plan). 24 MP, three stacked, 4 cores: hiding the bottom one froze the
+  window for 5.4 s, now 0.1 s; showing it again is instant.
+- How: one worker per document renders bottom to top on its own copy (`cmd/hr_live_job.rs`), stops
+  what a newer edit made useless, and retries a failure after 0.5, 3 and 10 s. Which render a layer
+  shows is known by its tiles, not by a note of the last one (`fx_layer_cmds/hr_effect_shown.rs`),
+  which also remembers the last few renders within a cap. A cache with no tiles means "not
+  rendered": the compositor then shows the picture below unchanged (`hr_effect_layer::pointwise`).
+  Commands that bake the picture (Flatten, Merge, Copy Merged…) wait for the renders
+  (`hr_live_async::finish`).
+- Files: engine `cmd/hr_live_job.rs` (new), `cmd/fx_layer_cmds/hr_effect_shown.rs` (new),
+  `cmd/fx_layer_cmds/hr_background_tests.rs` (new, guards), `cmd/fx_layer_cmds.rs`,
+  `cmd/fx_layer_cmds/{hr_live,hr_shown,hr_below_memo,hr_look_group,hr_adjust_layers}.rs`,
+  `cmd/{hr_live_async,hr_live_draft,hr_flare_follow,brush_cmds}.rs`, `cmd/smart_cmds.rs`,
+  `cmd/smart_cmds/{rendering,hr_budget}.rs`, `jobs.rs`; doc `hr_effect_layer.rs`; compose
+  `hr_effect_layer.rs`, `content.rs`; gpu `plan/planner.rs` (`content_pass`, `atop_any`,
+  `hr_effect_layer`), `compose.wgsl` (`fs_lerp` mode and `F_GATE`), `tests/it/parity.rs`.
+- On sync: keep the mask guard in compose `render_content` and gpu `content_pass`, and the
+  `fs_lerp` lines. If upstream adds a command that bakes the shown picture into pixels, add its id
+  to `hr_live_async::bakes`.
+
 ### Menus in the app icon (since 2026-12-27)
 - Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
 - What: File … Help are no longer in the title bar. A click on the app icon opens them in a column

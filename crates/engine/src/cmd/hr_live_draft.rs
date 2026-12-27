@@ -11,10 +11,10 @@
 //! Which filter settings are pixel lengths is the filter dialogs' knowledge, in the UI crate: the
 //! app registers it with [`register`]. Without it (CLI, scripts, tests) nothing changes.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use photocraft_doc::{Document, LayerId};
+use photocraft_doc::{Document, LayerId, SmartContentsId};
 use photocraft_raster::Surface;
 use serde_json::Value;
 
@@ -115,6 +115,16 @@ pub(crate) fn render(doc: &Document, id: LayerId) -> Option<Surface> {
             (scaler.scale)(&f.command, &mut f.params, k);
         }
     }
+    // The reduced copy is a stack of its own to the caches: with the layer's id it pushed out the
+    // full-size pictures the next real render starts from.
+    let mine = draft_contents(sm.contents_id);
+    {
+        let pl = proxy.layer_mut(id)?;
+        match &mut pl.content {
+            photocraft_doc::LayerContent::Smart(sm) if effect_layer => sm.contents_id = mine,
+            _ => pl.effects.live.as_deref_mut()?.contents_id = mine,
+        }
+    }
     let sm = match &proxy.layer(id)?.content {
         photocraft_doc::LayerContent::Smart(sm) if effect_layer => sm.clone(),
         _ => proxy.layer(id)?.effects.live.as_deref()?.clone(),
@@ -125,4 +135,18 @@ pub(crate) fn render(doc: &Document, id: LayerId) -> Option<Surface> {
     let small = photocraft_algo::hr_looks::without_models(|| crate::smart_cmds::render_in_ctx(&proxy, &sm, &crate::jobs::JobCtx::new())).ok()??;
     let k = f64::from(k);
     Some(photocraft_algo::resample::resize_surface(&small, k, k, photocraft_algo::resample::Resample::Bilinear))
+}
+
+/// The contents id the rough renders of stack `contents` go by, the same for a whole drag.
+fn draft_contents(contents: SmartContentsId) -> SmartContentsId {
+    static IDS: Mutex<Vec<(SmartContentsId, SmartContentsId)>> = Mutex::new(Vec::new());
+    let mut ids = IDS.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((_, d)) = ids.iter().find(|(c, _)| *c == contents) {
+        return *d;
+    }
+    let d = SmartContentsId::fresh();
+    ids.push((contents, d));
+    let over = ids.len().saturating_sub(64);
+    ids.drain(..over);
+    d
 }

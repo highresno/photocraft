@@ -126,6 +126,7 @@ pub mod hr_fx_presets; // fork(pixel-effects): presets of the camera and retro e
 pub mod hr_genfill_cmds; // fork(generative-fill): Generative Fill
 pub(crate) mod hr_genfill_prep; // fork(generative-fill): Generative Fill input (no black frame)
 pub mod hr_live_async; // fork(live-effects): slow live Effects render in the background
+pub(crate) mod hr_live_job; // fork(live-effects): the one background render of a document's Effects
 pub mod hr_live_draft; // fork(live-effects): rough Effects while dragging
 mod hr_live_gpu_drag; // fork(pixel-effects): full-quality Effects while dragging when all are on the GPU
 pub(crate) mod hr_live_depth; // fork(pixel-effects): live Lens Blur depth
