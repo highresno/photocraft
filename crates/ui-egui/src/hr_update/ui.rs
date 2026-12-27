@@ -1,4 +1,4 @@
-//! fork(updater): the update system's UI: the round title-bar button, the Updates popover, its
+//! fork(updater): the update system's UI: the round button, the Updates popover, its
 //! toasts and the restart overlay. The logic is in `mod.rs` (`Hr`) and
 //! `engine.rs`; see docs/fork/updater.md.
 
@@ -19,12 +19,40 @@ const POPOVER_W: f32 = 372.0;
 
 // ------------------------------------------------------------------------------------- the button
 
-/// The round button in the title bar, next to the window controls.
-pub(crate) fn button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+/// Room the button takes at the bottom of the toolbar, with the gap above it; 0 without updates.
+pub(crate) fn toolbar_room(app: &mut PhotocraftApp) -> f32 {
+    if hr(app).is_some() { crate::widgets::bar::CONTROL_H + 8.0 } else { 0.0 }
+}
+
+fn toolbar_pass_id() -> egui::Id {
+    egui::Id::unique("hr-update-in-toolbar")
+}
+
+/// The button at the bottom of the toolbar, centred in `column` (UPSTREAM.md › Update button in the
+/// toolbar).
+pub(crate) fn button_in_toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui, column: Rect) {
+    let side = crate::widgets::bar::CONTROL_H;
+    let rect = Rect::from_center_size(pos2(column.center().x, column.bottom() - side / 2.0), Vec2::splat(side));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| button(app, ui));
+    let pass = ui.ctx().cumulative_pass_nr();
+    ui.ctx().data_mut(|d| d.insert_temp(toolbar_pass_id(), pass));
+}
+
+/// The button in the title bar, next to the window controls, while no toolbar shows it (Focus Mode,
+/// a hidden toolbar, the Home screen).
+pub(crate) fn button_in_title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    let pass = ui.ctx().cumulative_pass_nr();
+    if ui.ctx().data(|d| d.get_temp::<u64>(toolbar_pass_id())).is_none_or(|seen| seen + 2 < pass) {
+        button(app, ui);
+    }
+}
+
+/// The round button.
+fn button(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let Some(h) = hr(app) else { return };
     let t = Tokens::get(ui.ctx());
     // fork(updater): the options bar's control height, with the progress ring on the button's own edge so
-    // nothing reaches outside it (UPSTREAM.md › Title bar: layout menu and update button).
+    // nothing reaches outside it (UPSTREAM.md › Update button in the toolbar).
     let side = crate::widgets::bar::CONTROL_H;
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
     let busy = h.job.is_some();
@@ -191,12 +219,41 @@ enum Act {
     Retry,
 }
 
+/// From the button at the bottom of the toolbar to its popover: clear of the toolbar's edge.
+const BESIDE: f32 = 14.0;
+
+/// Where the popovers open from the button: below it in the title bar, beside it and growing
+/// upwards at the bottom of a toolbar on the left or on the right.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Place {
+    Below,
+    RightOf,
+    LeftOf,
+}
+
+impl Place {
+    fn of(btn: Rect, screen: Rect) -> Place {
+        if btn.center().y < screen.center().y {
+            Place::Below
+        } else if btn.center().x < screen.center().x {
+            Place::RightOf
+        } else {
+            Place::LeftOf
+        }
+    }
+}
+
 fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
     let Some(btn) = ctx.data(|d| d.get_temp::<Rect>(egui::Id::unique("hr-update-button"))) else { return };
-    let pos = pos2((btn.right() - POPOVER_W).max(8.0), btn.bottom() + 8.0);
+    let place = Place::of(btn, ctx.content_rect());
+    let (pivot, pos) = match place {
+        Place::Below => (Align2::LEFT_TOP, pos2((btn.right() - POPOVER_W).max(8.0), btn.bottom() + 8.0)),
+        Place::RightOf => (Align2::LEFT_BOTTOM, btn.right_bottom() + vec2(BESIDE, 0.0)),
+        Place::LeftOf => (Align2::RIGHT_BOTTOM, btn.left_bottom() - vec2(BESIDE, 0.0)),
+    };
     let now = now_unix();
     let mut act = Act::None;
-    let area = egui::Area::new(egui::Id::unique("hr-update-popover")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
+    let area = egui::Area::new(egui::Id::unique("hr-update-popover")).order(egui::Order::Foreground).pivot(pivot).fixed_pos(pos).show(ctx, |ui| {
         egui::Frame::NONE
             .fill(t.card)
             .stroke(Stroke::new(1.0, t.card_border))
@@ -354,7 +411,8 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
                     let tint = if resp.hovered() || h.history_open { t.text } else { t.text_dim };
                     ui.painter().text(row.left_center(), Align2::LEFT_CENTER, "Update history", crate::theme::medium(13.0), tint);
                     let chevron = Rect::from_center_size(pos2(row.right() - 8.0, row.center().y), Vec2::splat(16.0));
-                    crate::icons::paint(ui, chevron, "chevron-left", 14.0, tint);
+                    let towards = if place == Place::RightOf { "chevron-right" } else { "chevron-left" };
+                    crate::icons::paint(ui, chevron, towards, 14.0, tint);
                     if resp.clicked() {
                         h.history_open = !h.history_open;
                     }
@@ -403,7 +461,7 @@ fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens) {
         }
     }
     let popup = area.response.rect;
-    let history = if h.history_open { super::history_ui::popover(h, ctx, t, popup) } else { None };
+    let history = if h.history_open { super::history_ui::popover(h, ctx, t, popup, place) } else { None };
     // Escape closes Update history first, then the popover; a click outside both closes both.
     let (esc, clicked_outside) = ctx.input(|i| {
         let outside = i.pointer.any_pressed()

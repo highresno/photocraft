@@ -215,6 +215,10 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         // fork(toolbar): the chips are at the top now, so the tools take the rest of the column and scroll
         // when it is too short.
+        // fork(updater): the round update button keeps its place under them (UPSTREAM.md › Update button in the toolbar).
+        #[cfg(not(target_arch = "wasm32"))]
+        let footer = 6.0 + crate::hr_update::toolbar_room(app);
+        #[cfg(target_arch = "wasm32")]
         let footer = 6.0;
         egui::ScrollArea::vertical()
             .id_salt("toolbar-columns")
@@ -432,6 +436,8 @@ pub fn toolbar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 more_slot_flyout(app, ui, &more, &t, side);
                 reveal_focused_control(ui);
             });
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::hr_update::button_in_toolbar(app, ui, full); // fork(updater)
         // fork(toolbar): the colour chips sit at the top (above); no Quick Mask or Screen Mode buttons; F and
         // the Select / View menus still run them (Q is the tool wheel) (UPSTREAM.md › Toolbar colour chips on top).
     });

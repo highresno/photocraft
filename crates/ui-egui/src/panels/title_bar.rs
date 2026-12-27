@@ -81,12 +81,11 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 let controls_end = {
                     let ui = &mut group_ui;
                     ui.spacing_mut().item_spacing.x = 6.0;
-                    // fork(shell, panels, updater): Magnus's order, from the window controls inwards: the update button,
-                    // then the layout switcher. No search button (Ctrl+Space opens Search) and no
-                    // theme toggle (one fixed theme). UPSTREAM.md › Title bar: layout menu and
-                    // update button.
+                    // fork(shell, panels, updater): from the window controls inwards: the update button when no
+                    // toolbar shows it, then the layouts. No search button (Ctrl+Space opens
+                    // Search) and no theme toggle (one fixed theme).
                     #[cfg(not(target_arch = "wasm32"))]
-                    crate::hr_update::button(app, ui);
+                    crate::hr_update::button_in_title_bar(app, ui);
                     let (theme_icon, appearance_label) = match app.session.prefs().interface.appearance_mode {
                         photocraft_engine::prefs::AppearanceMode::Auto => ("monitor", tl!("Auto")),
                         photocraft_engine::prefs::AppearanceMode::Dark => ("moon", tl!("Dark")),

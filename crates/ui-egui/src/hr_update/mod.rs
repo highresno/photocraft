@@ -11,7 +11,7 @@ mod file_type;
 mod history_ui;
 mod ui;
 
-pub(crate) use ui::{button, show};
+pub(crate) use ui::{button_in_title_bar, button_in_toolbar, show, toolbar_room};
 
 use std::path::PathBuf;
 use std::sync::Arc;

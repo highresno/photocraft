@@ -40,6 +40,18 @@ asks for a round.
 
 ## Local changes
 
+### Update button in the toolbar (since 2026-12-27)
+- Area: [docs/fork/updater.md](docs/fork/updater.md)
+- What: the round update button stands at the very bottom of the toolbar and keeps its place when the
+  tools above it scroll. Updates (and Update history beside it) opens next to the toolbar, growing
+  upwards, on whichever side the toolbar is. While no toolbar shows (Focus Mode, toolbar hidden, the
+  Home screen) the button is in the title bar beside the window buttons.
+- Why: Magnus wants the title bar for tools and layouts.
+- Files: `crates/ui-egui/src/hr_update/ui.rs` (`button_in_toolbar`, `button_in_title_bar`,
+  `toolbar_room`, `Place`), `hr_update/history_ui.rs`, `panels/toolbar.rs` (footer),
+  `panels/title_bar.rs`.
+- On sync: keep the footer under the toolbar's scroll area.
+
 ### No animation (since 2026-12-27)
 - Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 - What: Imagine is a photo and vector editor only. The Animation side of the title bar switch is gone

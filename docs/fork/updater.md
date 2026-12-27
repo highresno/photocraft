@@ -4,12 +4,12 @@ Slug: `updater` · Code tag: `fork(updater)` · Last reviewed: 2026-12-12
 
 ## What Magnus sees
 
-- **The round update button** at the right end of the title bar, next to the window controls
-  (then the layout switcher, see [panels.md](panels.md)). 26 pt, a `rotate-cw` icon, an accent
+- **The round update button** at the very bottom of the toolbar, or in the title bar next to the
+  window controls while no toolbar shows (Focus Mode, toolbar hidden, Home). 26 pt, a `rotate-cw` icon, an accent
   dot when a change is waiting, a progress ring on its edge while an update runs. Hidden in a
-  plain `cargo run` (no update home). (UPSTREAM.md › Own update system; › Title bar: layout menu
-  and update button)
-- **The Updates popover** under the button: "Updates" + "Checked … ago", Stable | Experimental,
+  plain `cargo run` (no update home). (UPSTREAM.md › Own update system; › Update button
+  in the toolbar)
+- **The Updates popover** beside the toolbar, growing upwards (under the button in the title bar): "Updates" + "Checked … ago", Stable | Experimental,
   a notice (build failed, offline, crashed) when there is one, then one body: "You're up to
   date" + Check for updates, "N new changes" (three newest + "and N older", which unfolds the rest) + Update and restart
   / Not now, a channel switch (Switch and restart), or the update's progress (Fetching changes,
@@ -93,7 +93,7 @@ launcher, read once by the app), `history` (50 newest installs with their commit
   `ViewportCommand::Close` through the app's own unsaved prompt), `close_wait`. Entry points:
   `tick` (frame start), `open_and_check` (Help › Check for Updates).
 - `history_ui.rs`: the Update history popover beside the Updates popover.
-- `ui.rs`: `button` (title bar), `show` (popover, toasts, overlay). Buttons are
+- `ui.rs`: `button_in_toolbar`, `button_in_title_bar` (fallback), `Place` (where the popovers open), `show` (popover, toasts, overlay). Buttons are
   the shared `widgets::primary_button` / `secondary_button` / `dialog_buttons`; toasts are
   `widgets/hr_toast.rs`.
 
@@ -132,7 +132,8 @@ with its own settings folder. `[profile.hr]` in `Cargo.toml`: release without LT
   - `xtask/src/layers.rs` - `hr` crate exempt from layering.
   - `crates/ui-egui/src/lib.rs` - `APP_NAME`, `mod hr_app_name`, `mod hr_update`, `hr_rt` field.
   - `crates/ui-egui/src/app/frame.rs` - `hr_update::tick` (frame start), `hr_update::show`.
-  - `crates/ui-egui/src/panels/title_bar.rs` - the button in the far-end group; window title.
+  - `crates/ui-egui/src/panels/title_bar.rs` - the fallback button in the far-end group; window title.
+  - `crates/ui-egui/src/panels/toolbar.rs` - the footer with the button.
   - `crates/ui-egui/src/updates_ui.rs` - Help › Check for Updates opens our popover.
   - `crates/ui-egui/src/prefs/prefs_ui/fields.rs` - hides Automatically Check for Updates.
   - `crates/ui-egui/src/i18n.rs` - `tr`, `tr_ctx`, `tr_id`, `trn` through `hr_app_name`.
@@ -162,7 +163,7 @@ with its own settings folder. `[profile.hr]` in `Cargo.toml`: release without LT
 - Uses: `widgets/hr_toast.rs` (locks area), `widgets/buttons.rs`, `widgets::bar::CONTROL_H`,
   `icons::paint`, the save prompt (`app.discard`, menus-prompts area), `has_unsaved_work`.
 - Used by: the animation area (ffmpeg download hosted in `hr_update`), `hr_damage_guard` logs
-  under the update home, the panels area (layout switcher sits beside the button).
+  under the update home, the toolbar area (the button is the toolbar's footer).
 - Removing this area breaks: Magnus's whole install and update path. Don't, unless he moves to
   another way of installing.
 
@@ -171,7 +172,7 @@ with its own settings folder. `[profile.hr]` in `Cargo.toml`: release without LT
 1. Delete `crates/ui-egui/src/hr_update/`, `apps/photocraft-hr/`, `apps/photocraft/src/hr_instance.rs`,
    `scripts/fork/setup.ps1`, and the `[profile.hr]` block and the `hr` layers row.
 2. Revert every `fork(updater)` hook line above to upstream (`git grep -n "fork(updater"`):
-   `hr_rt`, the two frame calls, the title-bar button, the Check for Updates branch in
+   `hr_rt`, the two frame calls, the button in the toolbar's footer and the title bar, the Check for Updates branch in
    `updates_ui.rs`, the prefs hide, the lock-folder and hand-over lines in `main.rs`; put
    `check_updates`/`last_update` back to upstream's updater only if Magnus wants storytold's
    releases.

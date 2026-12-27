@@ -5,7 +5,10 @@
 use egui::{Align2, Rect, RichText, Sense, Stroke, Vec2, pos2, vec2};
 
 use super::engine::{HistoryEntry, short};
-use super::{Hr, ui::more_link};
+use super::{
+    Hr,
+    ui::{Place, more_link},
+};
 use crate::theme::Tokens;
 
 /// Commit lines an update shows before "and N more".
@@ -30,15 +33,21 @@ fn clock(time: i64) -> String {
     chrono::DateTime::from_timestamp(time, 0).map(|t| t.with_timezone(&chrono::Local).format("%H:%M").to_string()).unwrap_or_default()
 }
 
-/// Draws the popover to the left of `beside` (the Updates popover) and returns its rect.
-pub(super) fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens, beside: Rect) -> Option<Rect> {
+/// Draws the popover next to `beside` (the Updates popover), on the side with room, and returns its rect.
+pub(super) fn popover(h: &mut Hr, ctx: &egui::Context, t: &Tokens, beside: Rect, place: Place) -> Option<Rect> {
     let screen = ctx.content_rect();
-    let pos = pos2((beside.left() - GAP - WIDTH).max(GAP), beside.top());
-    let max_h = (screen.bottom() - pos.y - 16.0 - 80.0).max(160.0);
+    let left = (beside.left() - GAP - WIDTH).max(GAP);
+    let (pivot, pos) = match place {
+        Place::Below => (Align2::LEFT_TOP, pos2(left, beside.top())),
+        Place::RightOf => (Align2::LEFT_BOTTOM, pos2(beside.right() + GAP, beside.bottom())),
+        Place::LeftOf => (Align2::LEFT_BOTTOM, pos2(left, beside.bottom())),
+    };
+    let room = if place == Place::Below { screen.bottom() - pos.y } else { pos.y - screen.top() };
+    let max_h = (room - 16.0 - 80.0).max(160.0);
     let today = chrono::Local::now().date_naive();
     let mut toggle: Option<String> = None;
     let mut close = false;
-    let area = egui::Area::new(egui::Id::unique("hr-update-history")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
+    let area = egui::Area::new(egui::Id::unique("hr-update-history")).order(egui::Order::Foreground).pivot(pivot).fixed_pos(pos).show(ctx, |ui| {
         egui::Frame::NONE
             .fill(t.card)
             .stroke(Stroke::new(1.0, t.card_border))
