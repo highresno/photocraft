@@ -267,6 +267,12 @@ pub(crate) fn follow(before: &Document, doc: &mut Document) {
         {
             continue;
         }
+        // fork(live-effects): an Adjustment Layer has no place of its own: its box is the picture below,
+        // which changes with every layer hidden there. Its effects stay where they were put
+        // (UPSTREAM.md › Adjustment Layers never freeze the app).
+        if crate::fx_layer_cmds::is_effect_layer(l) {
+            continue;
+        }
         let Some(old) = before.layer(l.id) else { continue };
         // Already placed by the edit itself (a Move, or the effect's own settings).
         if params_changed(old, l) {
