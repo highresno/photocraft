@@ -703,7 +703,11 @@ impl<'a> Planner<'a> {
     /// The Content pass of a raster / text / shape / smart / fill layer.
     fn content_pass(&self, layer: &'a Layer) -> Result<Pass<'a>, Unsupported> {
         let mut p = Pass::new(Kernel::Content, 0);
-        p.mask = self.mask_use(layer);
+        // fork(live-effects): an Adjustment Layer's masks mix its render with the picture below
+        // (hr_effect_layer below), as compose::render_content.
+        if !photocraft_doc::hr_effect_layer::is_effect_layer(layer) {
+            p.mask = self.mask_use(layer);
+        }
         match &layer.content {
             // fork(live-effects): a fill layer with Effects shows their rendered pixels (UPSTREAM.md › Live Effects).
             LayerContent::Fill(_) if layer.live_view().is_some() => {

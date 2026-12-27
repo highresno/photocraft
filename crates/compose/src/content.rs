@@ -65,7 +65,10 @@ pub(crate) fn render_content(layer: &Layer, rect: Rect, cx: &Ctx) -> Option<Buff
             None => Buffer::transparent(rect),
         },
     };
-    if let Some(m) = mask_vals(layer, rect, cx) {
+    // fork(live-effects): an Adjustment Layer's masks mix its render with the picture below
+    // (hr_effect_layer); cutting the render too counted a soft mask twice.
+    let own_masks = !photocraft_doc::hr_effect_layer::is_effect_layer(layer);
+    if own_masks && let Some(m) = mask_vals(layer, rect, cx) {
         for (p, k) in buf.px.iter_mut().zip(&m) {
             p[3] *= k;
         }
