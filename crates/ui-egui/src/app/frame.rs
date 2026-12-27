@@ -355,11 +355,6 @@ impl PhotocraftApp {
         }
         // fork(toolbar): the toolbar runs from the title bar down, beside the options bar (UPSTREAM.md › Toolbar up to the title bar).
         let toolbar_first = toolbar_shown && !dock_edge_layout;
-        // fork(animation): Animation mode's timeline across the bottom (UPSTREAM.md › Animation mode).
-        panels::hr_anim::frame(self, &ctx);
-        if !home && !focus_layout {
-            panels::hr_anim::panel(self, ui);
-        }
         if toolbar_first && !focus_layout {
             panels::toolbar(self, ui);
         }
@@ -407,6 +402,7 @@ impl PhotocraftApp {
             gradient_ui::editor_window(self, &ctx);
             type_panels_ui::windows(self, &ctx);
             analysis_ui::windows(self, &ctx);
+            self.ui.timeline.open = false; // fork(toolbar): Imagine is no animation app; a saved layout can't bring the Timeline back (hr_removed.rs)
             timeline_ui::windows(self, &ctx);
             workspace_ui::windows(self, &ctx);
         }

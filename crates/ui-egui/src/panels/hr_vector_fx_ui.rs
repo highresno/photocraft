@@ -123,8 +123,7 @@ pub(crate) fn stage_page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: u64,
         }
         Op::More(fx) => {
             let mut v = fx.to_value();
-            let stage = filter.params.get(photocraft_engine::fx_layer_cmds::STAGE_ID).and_then(Value::as_u64);
-            crate::panels::hr_vector_fx_more_ui::form(app, ui, layer, stage, &filter.command, &mut v);
+            crate::panels::hr_vector_fx_more_ui::form(app, ui, layer, &filter.command, &mut v);
             v
         }
     };

@@ -1,5 +1,6 @@
-//! fork(toolbar): tools Magnus had removed: Slice, Slice Select, Count and the measurement
-//! commands (UPSTREAM.md › Fixes from the full app test).
+//! fork(toolbar): what Magnus had removed: Slice, Slice Select, Count and the measurement
+//! commands (UPSTREAM.md › Fixes from the full app test), and the original's Timeline, video
+//! layers and video export (UPSTREAM.md › No animation).
 //!
 //! The engine keeps its commands, so files and actions that use them still open and run. Here they
 //! leave everything a person sees: the toolbars and the tool list ([`tool`]), the menus and with
@@ -24,6 +25,7 @@ pub(crate) fn kept_tools() -> impl Iterator<Item = Tool> {
 /// Whether the menu command `id` belongs to a removed tool.
 pub(crate) fn command(id: &str) -> bool {
     id.starts_with("image.analysis.")
+        || id.starts_with("layer.videoLayers.")
         || matches!(
             id,
             "layer.newLayerBasedSlice"
@@ -33,6 +35,12 @@ pub(crate) fn command(id: &str) -> bool {
                 | "view.lockSlices"
                 | "view.clearSlices"
                 | "window.panel.measurementLog"
+                | "window.panel.timeline"
+                | "window.workspace.motion"
+                | "file.export.renderVideo"
+                | "file.import.videoFramesToLayers"
+                | "edit.purge.videoCache"
+                | "layer.rasterize.video"
         )
 }
 
@@ -46,12 +54,13 @@ pub(crate) fn strip_menus(items: &mut Vec<MenuItem>) {
 mod tests {
     use super::*;
 
-    /// Upstream can add a slice or measurement command: it must not come back by itself.
+    /// Upstream can add a slice, measurement or video command: it must not come back by itself.
     #[test]
     fn no_menu_or_toolbar_shows_a_removed_tool() {
         let app = crate::PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
         for i in crate::menus::menu_items(&app) {
             let l = i.label.to_lowercase();
+            assert!(!l.contains("video") && !l.contains("timeline"), "{} is back in the menus", i.id);
             assert!(!l.contains("slice") && !l.contains("measurement") && !l.contains("count tool"), "{} is back in the menus", i.id);
         }
         for section in [crate::panels::toolbar::TOOL_SECTIONS, crate::panels::hr_vector_toolbar::VECTOR_SECTIONS] {

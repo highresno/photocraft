@@ -508,9 +508,6 @@ pub struct UiState {
     #[serde(default)]
     pub analysis: crate::analysis_ui::AnalysisUi,
     pub timeline: crate::timeline_ui::TimelineUi,
-    /// fork(animation): Animation mode's timeline view (UPSTREAM.md › Animation mode).
-    #[serde(skip)]
-    pub hr_anim: crate::panels::hr_anim::AnimUi,
     /// fork(artboards): the tool in use before Edit Artboards switched to the Artboard tool (`tools::hr_edit_artboards`).
     #[serde(skip)]
     pub hr_board_prev_tool: Option<crate::state::Tool>,
@@ -702,7 +699,6 @@ impl Default for UiState {
             type_panels: Default::default(),
             analysis: Default::default(),
             timeline: Default::default(),
-            hr_anim: Default::default(),
             hr_board_prev_tool: None, // fork(artboards)
             hr_sample_loan: None,     // fork(vector-panels)
             slices: Default::default(),

@@ -29,7 +29,7 @@ pub(crate) fn controls(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer
         // Hovering a mode previews it on the canvas.
         crate::blend_preview::hover(app, &ids, hovered.filter(|_| chosen.is_empty()));
         ui.add_space(6.0);
-        super::properties::pct_slider(app, ui, layer, &targets, "opacity", tl!("Opacity"), layer.opacity);
-        super::properties::pct_slider(app, ui, layer, &targets, "fill", crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill"), layer.fill_opacity);
+        super::properties::pct_slider(app, ui, &targets, "opacity", tl!("Opacity"), layer.opacity);
+        super::properties::pct_slider(app, ui, &targets, "fill", crate::i18n::tr_ctx(crate::i18n::current(), "layers", "Fill"), layer.fill_opacity);
     });
 }

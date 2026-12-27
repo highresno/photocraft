@@ -18,7 +18,6 @@
 
 use egui::{Color32, Pos2, Stroke, vec2};
 use photocraft_algo::hr_flare::{HrCoating, HrDirt, HrFlare, HrFlareLens, HrFlarePart, HrImageLight, MAX_FLARES};
-use photocraft_doc::hr_anim::{FLARE_FIELDS, FLARE_MORE, FX_OPTICAL_X, FX_OPTICAL_Y, IMAGE_FIELDS, flare_slot, image_slot};
 use serde_json::{Map, Value, json};
 
 use crate::PhotocraftApp;
@@ -149,15 +148,6 @@ fn turn_handle(c: Pos2, a: f32, angle: f32) -> Pos2 {
     c + vec2(co, s) * (a + 22.0)
 }
 
-/// The animatable value slots of the flares in `fields` (see `photocraft_doc::hr_anim::fx_value`).
-pub(crate) fn slots(fields: &Map<String, Value>) -> Vec<u16> {
-    let n = flares(fields).len();
-    let mut v: Vec<u16> = (0..n).flat_map(|i| FLARE_FIELDS.iter().chain(FLARE_MORE.iter()).filter_map(move |f| flare_slot(i, f.key))).collect();
-    v.extend([FX_OPTICAL_X, FX_OPTICAL_Y]);
-    v.extend(IMAGE_FIELDS.iter().filter_map(|f| image_slot(f.key)));
-    v
-}
-
 /// A new flare dialog: one Zoom flare up and left of the centre, selected.
 pub fn init(app: &mut PhotocraftApp, fields: &mut Map<String, Value>) {
     // fork(artboards): the active artboard is the canvas (UPSTREAM.md › The active artboard is the canvas).
@@ -258,63 +248,63 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
                     fl.tint = srgb.map(|c| f32::from(c) / 255.0);
                 }
             });
-            let rows: [(&str, &str, &mut f32, std::ops::RangeInclusive<f32>, &str); 4] = [
-                ("Size", "size", &mut fl.size, 10.0..=400.0, "%"),
-                ("Stretch", "stretch", &mut fl.stretch, 25.0..=400.0, "%"),
-                ("Intensity", "intensity", &mut fl.intensity, 0.0..=300.0, "%"),
-                ("Angle", "angle", &mut fl.angle, -180.0..=180.0, "°"),
+            let rows: [(&str, &mut f32, std::ops::RangeInclusive<f32>, &str); 4] = [
+                ("Size", &mut fl.size, 10.0..=400.0, "%"),
+                ("Stretch", &mut fl.stretch, 25.0..=400.0, "%"),
+                ("Intensity", &mut fl.intensity, 0.0..=300.0, "%"),
+                ("Angle", &mut fl.angle, -180.0..=180.0, "°"),
             ];
-            for (label, key, v, range, unit) in rows {
-                value_row(ui, label, flare_slot(i, key), v, range, unit, false);
+            for (label, v, range, unit) in rows {
+                value_row(ui, label, v, range, unit, false);
             }
             // fork(pixel-effects): each part of the flare is a group its header's box turns off (UPSTREAM.md ›
             // Section headers with on/off); a setting sits in the group it changes most.
             part_section(ui, fl, HrFlarePart::Core, "hr-flare-core", tl!("Core"), false, |ui, fl| {
-                value_row(ui, "Core Brightness", flare_slot(i, "core"), &mut fl.core, 0.0..=300.0, "%", false);
-                value_row(ui, "Core Size", flare_slot(i, "coreSize"), &mut fl.core_size, 10.0..=400.0, "%", false);
+                value_row(ui, "Core Brightness", &mut fl.core, 0.0..=300.0, "%", false);
+                value_row(ui, "Core Size", &mut fl.core_size, 10.0..=400.0, "%", false);
             });
             part_section(ui, fl, HrFlarePart::Glow, "hr-flare-glow", tl!("Glow"), true, |ui, fl| {
-                value_row(ui, "Glow", flare_slot(i, "glow"), &mut fl.glow, 0.0..=100.0, "", false);
-                value_row(ui, "Halo", flare_slot(i, "halo"), &mut fl.halo, 0.0..=100.0, "", false);
-                value_row(ui, "Softness", flare_slot(i, "softness"), &mut fl.softness, 0.0..=100.0, "", false);
+                value_row(ui, "Glow", &mut fl.glow, 0.0..=100.0, "", false);
+                value_row(ui, "Halo", &mut fl.halo, 0.0..=100.0, "", false);
+                value_row(ui, "Softness", &mut fl.softness, 0.0..=100.0, "", false);
             });
             part_section(ui, fl, HrFlarePart::Starburst, "hr-flare-star", tl!("Starburst"), false, |ui, fl| {
-                value_row(ui, "Starburst", flare_slot(i, "starburst"), &mut fl.starburst, 0.0..=100.0, "", false);
-                value_row(ui, "Starburst Size", flare_slot(i, "starSize"), &mut fl.star_size, 10.0..=400.0, "%", false);
-                value_row(ui, "Rays", flare_slot(i, "rays"), &mut fl.rays, 0.0..=48.0, "", true);
-                value_row(ui, "Irregularity", flare_slot(i, "irregular"), &mut fl.irregular, 0.0..=100.0, "", false);
+                value_row(ui, "Starburst", &mut fl.starburst, 0.0..=100.0, "", false);
+                value_row(ui, "Starburst Size", &mut fl.star_size, 10.0..=400.0, "%", false);
+                value_row(ui, "Rays", &mut fl.rays, 0.0..=48.0, "", true);
+                value_row(ui, "Irregularity", &mut fl.irregular, 0.0..=100.0, "", false);
             });
             part_section(ui, fl, HrFlarePart::Ghosts, "hr-flare-ghosts", tl!("Ghosts"), false, |ui, fl| {
-                value_row(ui, "Ghosts", flare_slot(i, "ghosts"), &mut fl.ghosts, 0.0..=100.0, "", false);
-                value_row(ui, "Ghost Count", None, &mut fl.ghost_count, 1.0..=32.0, "", true);
-                value_row(ui, "Ghost Size", flare_slot(i, "ghostSize"), &mut fl.ghost_size, 25.0..=400.0, "%", false);
+                value_row(ui, "Ghosts", &mut fl.ghosts, 0.0..=100.0, "", false);
+                value_row(ui, "Ghost Count", &mut fl.ghost_count, 1.0..=32.0, "", true);
+                value_row(ui, "Ghost Size", &mut fl.ghost_size, 25.0..=400.0, "%", false);
                 let options: Vec<(HrCoating, &str)> = HrCoating::ALL.iter().map(|c| (*c, c.label())).collect();
                 ui.horizontal(|ui| {
                     ui.label(tl!("Coating"));
                     crate::widgets::dropdown(ui, "hr-flare-coating", tl!("Coating"), &mut fl.coating, &options, 150.0);
                 });
-                value_row(ui, "Coating Shift", flare_slot(i, "coatingShift"), &mut fl.coating_shift, -100.0..=100.0, "", false);
-                value_row(ui, "Chromatic Aberration", flare_slot(i, "chroma"), &mut fl.chroma, 0.0..=100.0, "", false);
+                value_row(ui, "Coating Shift", &mut fl.coating_shift, -100.0..=100.0, "", false);
+                value_row(ui, "Chromatic Aberration", &mut fl.chroma, 0.0..=100.0, "", false);
             });
             part_section(ui, fl, HrFlarePart::Streak, "hr-flare-streak", tl!("Streak"), false, |ui, fl| {
-                value_row(ui, "Streak", flare_slot(i, "streak"), &mut fl.streak, 0.0..=100.0, "", false);
+                value_row(ui, "Streak", &mut fl.streak, 0.0..=100.0, "", false);
             });
             part_section(ui, fl, HrFlarePart::Aperture, "hr-flare-aperture", tl!("Aperture"), false, |ui, fl| {
-                if value_row(ui, "Aperture Blades", None, &mut fl.blades, 0.0..=16.0, "", true) && fl.blades > 0.0 && fl.blades < 3.0 {
+                if value_row(ui, "Aperture Blades", &mut fl.blades, 0.0..=16.0, "", true) && fl.blades > 0.0 && fl.blades < 3.0 {
                     fl.blades = 3.0;
                 }
-                value_row(ui, "Blade Roundness", flare_slot(i, "roundness"), &mut fl.roundness, 0.0..=100.0, "", false);
+                value_row(ui, "Blade Roundness", &mut fl.roundness, 0.0..=100.0, "", false);
             });
             part_section(ui, fl, HrFlarePart::Dirt, "hr-flare-dirt", tl!("Lens Dirt"), false, |ui, fl| {
-                value_row(ui, "Lens Dirt", flare_slot(i, "dirt"), &mut fl.dirt, 0.0..=100.0, "", false);
+                value_row(ui, "Lens Dirt", &mut fl.dirt, 0.0..=100.0, "", false);
                 let options: Vec<(HrDirt, &str)> = HrDirt::ALL.iter().map(|c| (*c, c.label())).collect();
                 ui.horizontal(|ui| {
                     ui.label(tl!("Dirt Type"));
                     crate::widgets::dropdown(ui, "hr-flare-dirt-type", tl!("Dirt Type"), &mut fl.dirt_type, &options, 150.0);
                 });
-                value_row(ui, "Dirt Scale", flare_slot(i, "dirtScale"), &mut fl.dirt_scale, 25.0..=400.0, "%", false);
-                value_row(ui, "Dirt Spread", flare_slot(i, "dirtSpread"), &mut fl.dirt_spread, 0.0..=100.0, "", false);
-                value_row(ui, "Variation", None, &mut fl.seed, 0.0..=999.0, "", true);
+                value_row(ui, "Dirt Scale", &mut fl.dirt_scale, 25.0..=400.0, "%", false);
+                value_row(ui, "Dirt Spread", &mut fl.dirt_spread, 0.0..=100.0, "", false);
+                value_row(ui, "Variation", &mut fl.seed, 0.0..=999.0, "", true);
             });
             if *fl != before {
                 set_flares(f, &list);
@@ -341,11 +331,8 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     }
 }
 
-/// One value slider; `slot` gives it Animation mode's colours and K. `true` when it changed.
-fn value_row(ui: &mut egui::Ui, label: &str, slot: Option<u16>, v: &mut f32, range: std::ops::RangeInclusive<f32>, unit: &str, whole: bool) -> bool {
-    if let Some(slot) = slot {
-        crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::fx_tag(ui.ctx(), slot));
-    }
+/// One value slider. `true` when it changed.
+fn value_row(ui: &mut egui::Ui, label: &str, v: &mut f32, range: std::ops::RangeInclusive<f32>, unit: &str, whole: bool) -> bool {
     let changed = crate::widgets::slider_row(ui, tl!(label), v, range, unit, None).changed();
     if changed && whole {
         *v = v.round();
@@ -379,7 +366,7 @@ fn image_light(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         ];
         for (label, key, dv) in rows {
             let mut v = num(f, key, dv);
-            if value_row(ui, label, image_slot(key), &mut v, 0.0..=100.0, "", false) {
+            if value_row(ui, label, &mut v, 0.0..=100.0, "", false) {
                 f.insert(key.into(), json!((v * 10.0).round() / 10.0));
             }
         }

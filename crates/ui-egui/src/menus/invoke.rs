@@ -656,8 +656,6 @@ fn invoke_export_command(app: &mut PhotocraftApp, id: &str, params: &Value) -> R
     let result = match id {
         "file.export.exportAs" => Some(Ok(json!({"dialog": crate::export_dialog::open(app)?}))),
         "file.export.quickExportAsPng" => Some(crate::export_dialog::quick_export_png(app)),
-        // fork(animation): Render Video… opens our Export video menu (UPSTREAM.md › Animation mode).
-        "file.export.renderVideo" if params.get("dir").is_none() => Some(crate::panels::hr_anim::open_export_menu(app)),
         layer if matches!(layer, "layer.exportAs" | "layer.quickExportAsPng") && params.as_object().is_none_or(|object| object.is_empty()) => {
             let selected = app.session.active().and_then(|document| document.active_layer).ok_or("no active layer")?;
             if layer == "layer.exportAs" {

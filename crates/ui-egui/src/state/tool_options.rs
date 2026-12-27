@@ -159,20 +159,6 @@ pub struct ToolOptions {
     /// fork(colour): Pixel and Vector keep their own colour pairs (UPSTREAM.md › Pixel and Vector colours).
     #[serde(default)]
     pub hr_color_sides: crate::tools::hr_color_sides::Sides,
-    /// fork(animation): Animation mode, the third side of the switch (UPSTREAM.md › Animation mode). The
-    /// toolbar under it stays the Pixel or Vector one `hr_vector_toolbar` names.
-    #[serde(default)]
-    pub hr_anim_mode: bool,
-    /// fork(animation): an animated value that changes gets a keyframe at the playhead (UPSTREAM.md ›
-    /// Animation mode).
-    #[serde(default = "yes")]
-    pub hr_anim_key_on_change: bool,
-    /// fork: the user's own easing presets (name, out x, out y, in x, in y); none built in.
-    #[serde(default)]
-    pub hr_anim_presets: Vec<(String, [f32; 4])>,
-    /// fork(animation): Frame layers show the drawings just before and after, faintly.
-    #[serde(default = "yes")]
-    pub hr_anim_onion: bool,
     #[serde(default)]
     pub hr_pixel_tool: Option<Tool>,
     #[serde(default)]
@@ -598,10 +584,6 @@ impl Default for ToolOptions {
             pen_rubber_band: true, // fork(vector-tools): on, as in Vector (UPSTREAM.md › Vector-style path tools)
             hr_vector_toolbar: false,
             hr_color_sides: Default::default(),
-            hr_anim_mode: false,
-            hr_anim_key_on_change: true,
-            hr_anim_presets: Vec::new(),
-            hr_anim_onion: true,
             hr_pixel_tool: None,
             hr_vector_tool: None,
             hr_pixel_modes: None,

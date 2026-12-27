@@ -40,6 +40,27 @@ asks for a round.
 
 ## Local changes
 
+### No animation (since 2026-12-27)
+- Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
+- What: Imagine is a photo and vector editor only. The Animation side of the title bar switch is gone
+  (Pixel | Vector), and with it our timeline, keyframes and coloured value fields, Auto Key, easing
+  panel, Draw per Frame, Mask per Frame, onion skin, Animate on Film Grain / Glitch / VHS / Text Art /
+  Fractal Noise, video files (open, stream, export) and the ffmpeg download. The original's own
+  Timeline, Video Layers, Rasterize Video, Render Video, Video Frames to Layers, Purge Video Cache and
+  Motion workspace have no menu place, shortcut row or Search row (`hr_removed.rs`), and a saved
+  layout can't open the Timeline (one line in `app/frame.rs`).
+- Files made earlier open as still pictures of the frame they were saved on
+  (`crates/doc/src/hr_still.rs`, called by the engine when a file opens): a layer drawn per frame
+  becomes a group with every drawing in it as a layer (only the shown one visible), the masks of
+  other frames become channels, a video layer becomes a pixel layer (frames painted on
+  it: hidden layers beside it), keyframes are dropped.
+- Why: Magnus, 2026-12-27: this should not be an animation app after all.
+- Replaces the entries Animation mode (2026-12-07) and Keyframes for every Effect (2026-12-15);
+  their code is in the history before this change.
+- On sync: the original's `timeline_cmds.rs`, `video_cmds.rs`, `timeline_ui.rs`, `doc/src/video.rs` are
+  kept as they are, so they merge cleanly; a new video or timeline menu item goes in
+  `hr_removed::command` (a test finds it).
+
 ### Extrude (since 2026-12-26)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md) (vector sides:
   [docs/fork/vector-effects.md](docs/fork/vector-effects.md))
@@ -1753,18 +1774,6 @@ the same commit. Format:
 - On sync: if upstream gives these filters their own centre params, map them onto
   `centerX/centerY` and drop ours.
 
-### Keyframes for every Effect (since 2026-12-15)
-- Area: [docs/fork/animation.md](docs/fork/animation.md)
-- What: in Animation mode every number and colour of every Effect (pixel effects, Layer Styles)
-  can be keyframed from its Properties field, like Lens Flare's values already could.
-- Why: Magnus chose keyframes for numbers, colours and points in all effects (2026-12-15 grill).
-- Files: `crates/doc/src/hr_anim_params.rs` (new), `hr_anim.rs` (`fx_slots`, `fx_value`,
-  `set_fx_value`, labels), `ui-egui/src/panels/hr_anim/fields.rs` (`set_fx_param_tags`,
-  `fx_key_tag`), `panels/hr_fx_props.rs`, `dialogs/filter_dialog.rs`, `dialogs/layer_style.rs`
-  (one `tag_next` line each). `// fork(animation)`.
-- On sync: none of this touches upstream logic; if upstream renames a filter param, keys on the
-  old name stop finding their value (they are kept, but do nothing).
-
 ### Effect fixes from the 2026-12-15 rating (since 2026-12-15)
 - What: Outer/Inner Glow Jitter works (gradient glows scatter their colours); Stroke no longer
   offers Overprint (kept in files, no visible effect); Blur, Blur More, Sharpen, Sharpen More,
@@ -1921,111 +1930,6 @@ the same commit. Format:
   `canvas.rs` `sync_view_to_document`.
 - On sync: if upstream adds a Document field or changes `fit_canvas`/`add_beside`'s shift, keep
   `note_shift` next to every `translate_doc` that keeps boards past the origin.
-
-### Animation mode (since 2026-12-07)
-- Area: [docs/fork/animation.md](docs/fork/animation.md)
-- What: a third side of the title bar switch, Pixel | Vector | Animation (capsule look of the
-  tool wheel, text only; the tool wheel has the same three). Animation keeps the Pixel or Vector
-  toolbar and opens a timeline across the bottom: layers in Layers order, under each only its
-  animated properties (Opacity for now) with After Effects-style keyframes (shape shows ease /
-  linear / hold). Value fields of animated properties are coloured like Blender's (yellow on a
-  key, green between keys, orange changed but not keyed). K over a field keys it, Alt+K deletes
-  the key, right-click has Add/Delete Keyframe and Clear Animation. Animated values key on change
-  (option, on); Auto Key keys every change. Keys: click/Shift-click/box select, drag to move,
-  Ctrl-click linear, F9 / Shift+F9 / Ctrl+Shift+F9 easy ease, Ctrl+Alt+H hold, Delete. Start/End
-  fields like Blender (Ctrl+Home/Ctrl+End, range edges in the ruler, right-click ruler), fps per
-  document, playback loops Start..End and the view follows the playhead. Over the timeline:
-  scroll moves the rows (ruler too), sidelong scroll (trackpad, tilt wheel) or Shift+scroll pans
-  time, Alt+scroll zooms around the pointer, middle-drag pans, Home fits, Space plays, arrows
-  step; thin scrollbars fade in while the pointer is over the timeline (2026-12-08). Ctrl+scroll anywhere steps frames (up = forward), Ctrl+Shift+scroll jumps keys;
-  in Pixel/Vector Ctrl+scroll is unchanged. Locked layers (Lock All) keep playing but their keys
-  can't change. Tracks are saved in `.pcraft` (timeline `hrTracks`). In Animation mode the
-  toolbar is replaced by the easing panel (like Motion 4): Move/Brush/Eraser/Hand on top, a curve
-  with two handles for the selected keys (key's out, next key's in), Out/In influence sliders,
-  the user's own named presets (none built in; rename, update, delete; kept in tool options
-  `hr_anim_presets`), Apply and Save preset. Draw per Frame (Magnus 2026-12-07: no separate layer
-  type): a film-strip switch on every pixel layer's timeline row and "Draw per Frame" / "Stop
-  Drawing per Frame" in the layer right-click menu (`anim.drawPerFrame`). On: the layer becomes a
-  group marked `hrphoto:layerType="frames"` holding its pixels as the first drawing (a picture's
-  group also carries `hrphoto:newDrawing="copy"`: new drawings start as a copy of the one before);
-  each child is a drawing with `hrphoto:cell="start,len"` in its XMP, shown only on its frames.
-  The Layers panel shows such a group as one row (no disclosure, thumbnail of the drawing at the
-  playhead, "Per frame · n drawings"; `layer_tree_ui.rs`, `layer_row.rs` `// fork:` lines). Off:
-  the drawing at the playhead becomes the layer again. Painting such a layer paints the
-  drawing at the playhead; with Auto Key on a frame without its own drawing gets a new one (Blender
-  Grease Pencil style). In the timeline drawings are green blocks: click/Shift-click/box select,
-  drag to move, Alt-drag copies, drag the right edge to change length, Delete, right-click Copy to
-  Playhead. New drawing button in the header. `anim.newFrameLayer` stays for automation. Video files (MOV incl. ProRes 4444 with alpha, MP4,
-  WebM, MKV, AVI, MXF…) open as video layers to draw on: File › Open / drop adds one to the open
-  document (or a new document the video's size), Layer › Video Layers › New Video Layer from File
-  takes them too, and Animation mode opens. ffmpeg (separate program, not linked) reads the file
-  (`crates/engine/src/hr_ffmpeg.rs`, hook at the top of `video_cmds::load_frames`); the update
-  system downloads a release essentials build once to
-  `%LOCALAPPDATA%\PhotoCraftHR\tools\ffmpeg\bin` (`hr_update/engine.rs` `ensure_ffmpeg`, started in
-  `hr_update/mod.rs`). Footage streams from disk like After Effects, any length: the layer's
-  frames stay empty except where painted, and `crates/engine/src/hr_stream.rs` decodes forward
-  from the playhead into a shared 3 GB frame cache (36 frames read ahead; a jump restarts ffmpeg
-  at the new frame). `video_cmds::sync`/`store` have `// fork:` lines: an empty frame shows the
-  footage, and storing an unchanged footage frame keeps it empty. The file must stay where it was.
-  Export video… in the timeline header: ProRes 422 HQ / ProRes 4444 (alpha) MOV, MP4 H.264, WebM
-  VP9, GIF, PNG sequence; Start to End or whole timeline; 50/100/200 %. Engine `anim.exportVideo`
-  (`cmd/hr_export_cmds.rs`) composites each frame (keys, per-frame drawings, video) and pipes raw RGBA
-  into ffmpeg. Upstream's Render Video does not apply our keyframes. The timeline exports in the
-  background (`hr_export_cmds::snapshot` + `render` on a thread, `ExportJob` in `panels/hr_anim/export.rs`):
-  a progress bar with Cancel replaces the button, the status bar reports the result.
-  Position, scale and rotation of pixel layers (`HrProp::X/Y/Scale/Rotation`): right-click a
-  layer in the timeline › Add Keyframe › Position / Scale / Rotation / Opacity. Keying gives the
-  layer an original (`hr_xform`, see Non-destructive layer transforms) and a pivot at the centre of
-  its pixels (XMP `hrphoto:pivot`); the pose is read from the transform's map, and every playhead
-  move re-renders the layer from its original to the frame's pose (`hr_anim_cmds::apply_poses`),
-  so it stays sharp. Moving it with the Move tool keys Position once it is animated. Auto Key does
-  not start position animation by itself (a stroke moves the centre of the pixels too). Shapes,
-  Vector layers, text, smart objects and groups animate too: they remember their pose in XMP
-  (`hrphoto:pose="x,y,scale,rotation"`, centre of their content at first key) and each frame is
-  reached by `transform_cmds::transform_by` with the delta from the remembered pose
-  (`set_object_pose`), so vectors stay vectors and smart objects re-render. A Move-tool move of such
-  a layer shifts its remembered position (`after_edit`); since 2026-12-12 a Free Transform of such a
-  layer moves, scales and turns its remembered pose too (`hr_anim_cmds::after_transform`, called
-  from `transform_cmds.rs` `transform_doc`, `// fork(animation)` line), so the timeline keys Scale
-  and Rotation like a Move keys Position (Distort/Perspective keep the old pose).
-  Masks per frame: on a layer drawn per frame each drawing keeps its own mask (switched off on
-  the drawing); the layer shows the playhead drawing's mask (`apply_frames` mirrors it), and a mask
-  painted, added or deleted there is stored back on that drawing after every edit
-  (`hr_anim::store_frame_masks`, called from `after_edit`). New drawings keep the mask of the one
-  before. Painting the mask with Auto Key on gives the frame its own drawing first
-  (`frame_press`).
-  Canvas redraw: `timeline_cmds::with_timeline` (every playhead move) reports what the frame
-  change repainted (`step_damage`, `// fork:` line); before, the canvas kept the previous command's
-  redraw area and stopped updating animated layers while thumbnails moved on. Safety net
-  `crates/engine/src/hr_damage_guard.rs`, called from `Session::note_command_damage` (jobs.rs
-  `// fork:` line): in documents with a timeline every command's reported redraw area is checked
-  against what changed, widened when short and logged to `PhotoCraftHR\logs\canvas.log`.
-  Onion skin (header button, on by default, `hr_anim_onion`): in Animation mode the drawings just
-  before and after the playhead's show at 25 % (drawing opacity is managed by the timeline).
-- Why: Magnus 2026-12-07, approved prototype (artifact "Animation mode"): animate layer values
-  and later draw frame by frame in one timeline, export MOV ProRes. Next phases: easing panel in
-  place of the toolbar, position/scale/rotation, Frame layers, video in/out.
-- Files: new `crates/doc/src/hr_anim.rs`, `crates/engine/src/cmd/hr_anim_cmds.rs` (`anim.*`
-  commands, `after_edit`), `cmd/hr_frames_cmds.rs` (Draw per Frame: `anim.drawPerFrame`, `anim.newFrameLayer`,
-  `anim.drawing`, `anim.setCells`, `anim.copyCells`, `anim.deleteCells`), the press hook in
-  `ui-egui/src/canvas/tool_input.rs`, video: `file_open.rs` (`open_path_placed`),
-  `menus/view_cmds/dialogs.rs` (path-only picker), `engine/src/lib.rs`, `crates/ui-egui/src/panels/hr_anim.rs`. `// fork:` lines in
-  `doc/src/lib.rs`, `doc/src/video.rs` (Timeline `hr_tracks`), `format/src/convert.rs` (layer id
-  remap), `engine/src/cmd.rs`, `cmd/timeline_cmds.rs` (`with_timeline` applies values),
-  `session/execute.rs` (`after_edit`), `hr_lock_guard.rs` (timeline.* exempt), `ui-egui`
-  `state.rs`, `state/tool_options.rs`, `panels.rs`, `panels/title_bar.rs`, `app/frame.rs`,
-  `app.rs` (`raw_input_hook` wheel), `input/shortcuts.rs`, `widgets/fields.rs`
-  (`value_field_box` tag), `panels/layers.rs`, `panels/properties.rs`,
-  `tools/hr_tool_wheel.rs`, `panels/hr_vector_toolbar.rs` (old switch removed).
-  File › Export › Render Video… (since 2026-12-12) opens Animation mode's Export video menu
-  (`menus/invoke.rs` `// fork(animation)` line → `panels/hr_anim/export.rs` `open_export_menu`),
-  so there is one video export with keys, drawings and masks per frame; `{"dir": …}` from
-  automation still runs upstream's image-sequence render. Test:
-  `file_dialog/tests.rs` `render_video_menu_opens_export_video_and_directory_param_still_renders`
-  (was upstream's folder-picker test).
-- On sync: if upstream changes `Timeline` or its commands, keep `hr_tracks` and the `apply`
-  call in `with_timeline`; if upstream reworks `value_field_box`, move the three tag lines.
-  If upstream changes `transform_doc` or the interactive Render Video, keep the two fork lines.
 
 ### Smart Object previews without Vector (since 2026-12-12)
 - Area: [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)

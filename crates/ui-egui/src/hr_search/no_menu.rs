@@ -84,9 +84,6 @@ pub(crate) const LISTED: &[(&str, &[&str])] = &[
     ("layer.artboard.addBeside", &["Artboards"]),
     ("layer.artboard.delete", &["Artboards"]),
     ("layer.smartObjects.updateChanged", &["Layer", "Smart Objects"]),
-    // Timeline
-    ("timeline.nextFrame", &["Timeline"]),
-    ("timeline.previousFrame", &["Timeline"]),
     // View
     ("view.resetRulerOrigin", &["Rulers"]),
     ("view.colorSamplers.clear", &["Color Sampler"]),
@@ -127,7 +124,7 @@ pub(crate) const LEFT_OUT: &[(&str, &str)] = &[
     ("slice.", "the removed Slice tool, kept so old files open"),
     ("style.presets.", "the Styles panel"),
     ("swatches.", "the Swatches panel"),
-    ("timeline.", "the Timeline panel's fields"),
+    ("timeline.", "the removed Timeline, kept so old files open"),
     ("tool.presets.", "the Tool Presets panel"),
     ("type.characterStyle.", "the Character Styles panel's rows"),
     ("type.paragraphStyle.", "the Paragraph Styles panel's rows"),

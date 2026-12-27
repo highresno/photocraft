@@ -11,7 +11,7 @@ use std::collections::HashSet;
 use serde_json::{Value, json};
 
 use crate::PhotocraftApp;
-use crate::panels::hr_anim::{self, Mode};
+use crate::panels::hr_mode_switch::{self, Mode};
 use crate::panels::hr_vector_fx_list;
 
 mod no_menu; // the original's commands without a menu place
@@ -60,15 +60,6 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("image.generativeCloudKey", "the model picker's Add API key"),
     ("image.generativeMore", "started by itself after Generative Fill makes its first variant"),
     ("image.generativeSetup", "the model's Download button in the tool options"),
-    ("anim.info", "a query for agents"),
-    ("anim.drawing", "painting a layer drawn per frame"),
-    // fork(animation): kept for automation; Draw per Frame replaced the separate layer type (2026-12-07).
-    ("anim.newFrameLayer", "automation only; Draw per Frame (anim.drawPerFrame) is the feature"),
-    ("anim.setCells", "dragging drawings in the timeline"),
-    ("anim.pasteKeys", "Ctrl+C and Ctrl+V on keyframes in the timeline"),
-    ("anim.copyCells", "the timeline's copy"),
-    ("anim.deleteCells", "the timeline's delete"),
-    ("anim.maskDrawing", "painting a mask drawn per frame"),
     // fork(guides-fields-text): Grid overlays (UPSTREAM.md › Grid overlays); each guide and safe zone is in Search.
     ("view.overlays.set", "the Grid popout's fields"),
     ("view.overlays.get", "a query for agents"),
@@ -90,7 +81,6 @@ const PLACES: &[(&str, &[&str])] = &[
     ("layer.hrLinkedDuplicate", &["Layers"]),
     ("layer.hrUnlinkShape", &["Layers"]),
     ("layer.hrLinkFollow", &["Transform"]),
-    ("anim.", &["Animation"]),
     ("path.", &["Anchor Points"]),
     ("vector.", &["Vector"]),
     ("view.overlay", &["Properties", "Rulers & Grids", "Grid Overlays"]), // fork(guides-fields-text)
@@ -177,7 +167,7 @@ pub(crate) fn hint(app: &PhotocraftApp, id: &str) -> Option<String> {
 
 /// Runs a search pick of a fork command whose engine command alone would need a panel's params:
 /// the mode switch, a vector effect (added and shown in Properties, as from the Effects menu),
-/// Generative Fill (its dialog) and Export Video (the Export video menu's last choices). `None`
+/// and Generative Fill (its dialog). `None`
 /// leaves `id` to the usual dispatch.
 pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
     if let Some((base, key)) = split_type(id) {
@@ -187,7 +177,7 @@ pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, par
         return Some(Ok(json!({"dialog": crate::color_picker_ui::open(app, "foreground")})));
     }
     if let Some(m) = Mode::from_command(id) {
-        hr_anim::set_mode(app, m);
+        hr_mode_switch::set_mode(app, m);
         return Some(Ok(json!({"mode": m.label()})));
     }
     if !params.as_object().is_none_or(serde_json::Map::is_empty) {
@@ -204,7 +194,6 @@ pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, par
     }
     match id {
         "image.generativeFill" => Some(Ok(json!({"dialog": crate::dialogs::open_command_dialog(app, id, "Generative Fill…")}))),
-        "anim.exportVideo" => Some(hr_anim::export_video(app)),
         _ => None,
     }
 }
@@ -216,7 +205,7 @@ pub(crate) fn is_enabled(id: &str) -> Option<bool> {
 
 /// The tick of mode command `id`: on while that mode is current.
 pub(crate) fn checked(app: &PhotocraftApp, id: &str) -> Option<bool> {
-    Mode::from_command(id).map(|m| hr_anim::mode(app) == m)
+    Mode::from_command(id).map(|m| hr_mode_switch::mode(app) == m)
 }
 
 #[cfg(test)]

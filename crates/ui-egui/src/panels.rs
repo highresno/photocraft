@@ -33,8 +33,7 @@ mod dock;
 pub mod histogram_panel;
 mod history;
 pub mod history_menu_ui;
-pub(crate) mod hr_anim; // fork(animation): UPSTREAM.md › Animation mode
-pub(crate) mod hr_mode_switch; // fork(animation, toolbar): the Pixel | Vector | Animation switch
+pub(crate) mod hr_mode_switch; // fork(toolbar): the Pixel | Vector switch
 pub mod hr_overlays_popout; // fork(guides-fields-text): UPSTREAM.md › Grid overlays
 pub(crate) mod hr_artboards; // fork(artboards): UPSTREAM.md › Artboards panel
 pub(crate) mod hr_focus_mode; // fork(panels): UPSTREAM.md › Focus mode

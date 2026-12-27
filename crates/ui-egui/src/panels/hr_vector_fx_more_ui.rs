@@ -1,6 +1,6 @@
 //! fork(vector-effects): settings and on-canvas grid of the more live vector effects (UPSTREAM.md › More live
-//! vector effects). [`form`] draws a stage's settings from a small field table (numbers can be
-//! keyframed in Animation mode); Lattice Warp has its own page with grid size, presets and Reset.
+//! vector effects). [`form`] draws a stage's settings from a small field table;
+//! Lattice Warp has its own page with grid size, presets and Reset.
 //! On the canvas Lattice Warp shows its grid while its settings are open, or with the Move,
 //! Direct Selection and Path Selection tools; dragging a point bends the shapes (⇧ keeps it on
 //! its row or column).
@@ -159,19 +159,10 @@ fn fields(command: &str) -> &'static [Field] {
     }
 }
 
-/// The settings of stage `command` (`params`, as the effect reads them) of `layer`; `stage` is
-/// its id, for keyframes. Edits `params` in place.
-pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Option<u64>, command: &str, params: &mut Value) {
+/// The settings of stage `command` (`params`, as the effect reads them) of `layer`. Edits
+/// `params` in place.
+pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, command: &str, params: &mut Value) {
     let ctx = ui.ctx().clone();
-    if let Some(stage) = stage {
-        let slots: Vec<u16> = photocraft_doc::hr_anim::VECTOR_FIELDS.iter().filter_map(|fd| photocraft_doc::hr_anim::vector_slot(fd.key)).collect();
-        let mut slots = slots;
-        if command == more::LATTICE {
-            let n = params.get("points").and_then(Value::as_array).map_or(0, Vec::len);
-            slots.extend((0..n).flat_map(|i| [photocraft_doc::hr_anim::lattice_slot(i, 0), photocraft_doc::hr_anim::lattice_slot(i, 1)]).flatten());
-        }
-        crate::panels::hr_anim::set_fx_tags(app, &ctx, LayerId(layer), stage, &slots);
-    }
     if command == more::LATTICE {
         lattice_form(ui, params);
         return;
@@ -193,9 +184,6 @@ pub(crate) fn form(app: &PhotocraftApp, ui: &mut egui::Ui, layer: u64, stage: Op
         match fd.kind {
             Kind::Num(lo, hi, unit, whole) => {
                 let mut v = o.get(fd.key).and_then(Value::as_f64).unwrap_or(0.0) as f32;
-                if !whole && let Some(slot) = photocraft_doc::hr_anim::vector_slot(fd.key) {
-                    crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::fx_tag(&ctx, slot));
-                }
                 let g = widgets::RowGestures { reset: defaults.get(fd.key).and_then(Value::as_f64).map(|d| d as f32), ..Default::default() };
                 if widgets::slider_row_with(ui, tl!(fd.label), &mut v, lo..=hi, unit, None, g).changed() {
                     o.insert(fd.key.into(), if whole { json!(v.round().max(0.0) as u32) } else { json!(f64::from(v)) });

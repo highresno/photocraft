@@ -400,23 +400,11 @@ pub(super) fn show_filter(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> bool {
     if filter_header(app, ui, layer_id, index, &filter) {
         return true;
     }
-    // fork(animation): every number and colour of the effect can be keyframed (UPSTREAM.md › Keyframes for every Effect).
-    if let Some(stage) = filter.params.get(photocraft_engine::fx_layer_cmds::STAGE_ID).and_then(Value::as_u64)
-        && !crate::dialogs::hr_flare_pins::owns(&state.fields)
-    {
-        crate::panels::hr_anim::set_fx_param_tags(app, &ctx, LayerId(layer_id), stage, &filter.params);
-    }
     if is_stage {
         crate::layer_style::properties_page(app, ui, &mut state.fields, "fx1");
     } else {
         egui::ScrollArea::vertical().id_salt("hr-fx-props-filter").auto_shrink([false, true]).show(ui, |ui| {
             if crate::blur_pins::owns(&state.fields) {
-                // fork(live-effects): Lens Flare's values can be keyframed (UPSTREAM.md › Lens Flare).
-                if crate::dialogs::hr_flare_pins::owns(&state.fields)
-                    && let Some(stage) = filter.params.get(photocraft_engine::fx_layer_cmds::STAGE_ID).and_then(Value::as_u64)
-                {
-                    crate::panels::hr_anim::set_fx_tags(app, &ctx, LayerId(layer_id), stage, &crate::dialogs::hr_flare_pins::slots(&state.fields));
-                }
                 crate::blur_pins::body(ui, &mut state.fields);
             } else {
                 super::hr_noise_ui::provide(app, ui.ctx(), &filter.command); // fork(pixel-effects): UPSTREAM.md › Fractal Noise

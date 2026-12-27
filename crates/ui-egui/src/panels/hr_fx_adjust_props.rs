@@ -36,10 +36,6 @@ pub(super) fn page(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer_id: u64, in
     if filter_header(app, ui, layer_id, index, filter) {
         return true;
     }
-    // Every number of the adjustment can be keyframed, as for the other effects.
-    if let Some(stage) = filter.params.get(photocraft_engine::fx_layer_cmds::STAGE_ID).and_then(Value::as_u64) {
-        crate::panels::hr_anim::set_fx_param_tags(app, &ctx, LayerId(layer_id), stage, &filter.params);
-    }
     crate::adjust_dialog::editor_body(app, ui, &mut state.fields, false);
     let now = crate::filter_dialog::params_of(&state.fields);
     // The editor may fill in a value on its first frame: that is not an edit.

@@ -1390,9 +1390,8 @@ fn save_as_openraster_of_what_it_cannot_hold_is_a_copy() {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
-fn render_video_menu_opens_export_video_and_directory_param_still_renders() {
-    // fork(animation): the menu opens Animation mode's Export video menu, never a folder picker.
-    let (mut app, open, _) = app();
+fn render_video_with_a_directory_still_renders() {
+    let (mut app, _, _) = app();
     let ctx = egui::Context::default();
     let dir = std::env::temp_dir().join(format!(
         "pc-render-video-ui-{}-{}",
@@ -1401,13 +1400,7 @@ fn render_video_menu_opens_export_video_and_directory_param_still_renders() {
     ));
     let path = dir.to_string_lossy().into_owned();
 
-    menus::invoke(&mut app, &ctx, "file.export.renderVideo", json!({})).unwrap();
-    app.poll_file_dialog(&ctx, None);
-    assert!(open.borrow().is_empty(), "the menu opens Export video, not a folder picker");
-    assert!(crate::panels::hr_anim::mode(&app) == crate::panels::hr_anim::Mode::Animation);
-    assert!(!dir.exists(), "a menu click must not create an output directory");
-
-    // Commands that already supply a directory still render frames without a file picker.
+    // fork(toolbar): no menu has Render Video (hr_removed.rs); automation names the folder.
     let result = menus::invoke(&mut app, &ctx, "file.export.renderVideo", json!({"dir": path})).unwrap();
     assert!(result["frames"].as_u64().is_some());
     assert!(!app.file_dialog_open());

@@ -398,8 +398,6 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
                 Err(e) => return Some(Err(e)),
             };
             let cmd = id.to_string();
-            // fork(animation): only the path is needed (a video is read by ffmpeg, not loaded into memory
-            // first: UPSTREAM.md › Animation mode).
             let initial_dir = crate::file_dialog::last_used_dir(&app.ui.recent_files);
             let request = crate::file_dialog::FileDialogRequest::Open { multiple: false, initial_dir, extensions: None };
             Some(app.ask_file(request, move |app, answer| {
@@ -414,9 +412,6 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
                         // #11113: footage salvaged from a truncated GIF or WebP must say so.
                         let what = crate::i18n::fmt(crate::i18n::t("Imported {name}"), &[("name", &crate::file_open::display_name(&path))]);
                         crate::notices::footage_warnings(app, v, &what);
-                    }
-                    if r.is_ok() && app.session.active().is_some_and(|d| d.doc.timeline.is_some()) {
-                        crate::panels::hr_anim::after_video(app); // fork(animation): video opens Animation mode's timeline
                     }
                     app.sync_views();
                     r

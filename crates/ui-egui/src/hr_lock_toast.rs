@@ -110,8 +110,7 @@ pub(crate) fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     }
 }
 
-/// A change the shell refuses itself because `id` is locked (a keyframe or drawing in the
-/// timeline, say): the same toast, words and Unlock as the engine's refusals.
+/// A change the shell refuses itself because `id` is locked: the same toast, words and Unlock as the engine's refusals.
 pub(crate) fn refuse(session: &photocraft_engine::Session, id: LayerId) {
     let Some(st) = session.active() else { return };
     let owner = photocraft_engine::hr_lock_guard::lock_owner_of(&st.doc, id);

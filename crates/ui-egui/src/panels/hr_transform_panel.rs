@@ -2,12 +2,11 @@
 //! layer's own Position, Rotation, Scale, Size and Pivot, plus Reset Transform and a linked
 //! shape's Follow Position. The numbers are the layer's transform (engine
 //! `cmd::hr_placement`), not the box around its pixels, so painting leaves them alone. Edits run
-//! `layer.hrPlace`; in Animation mode each field keys with K like Opacity does.
+//! `layer.hrPlace`.
 //!
 //! Position counts from the top-left of the artboard the layer is on, in the rulers' unit. Pivot
 //! is the pivot's offset from the layer's centre, in its original pixels.
 
-use photocraft_doc::hr_anim::HrProp;
 use photocraft_doc::{Layer, LayerId};
 use photocraft_engine::cmd::hr_placement::{self, PLACE_ID, Placement};
 use serde_json::{Value, json};
@@ -78,7 +77,7 @@ fn board_rows(app: &PhotocraftApp, ui: &mut egui::Ui, id: LayerId, r: photocraft
     let (bw, bh) = (f64::from(r.width()), f64::from(r.height()));
     let mut out = None;
     let mut field = |ui: &mut egui::Ui, key: &str, label: &str, name: &str, now: f64, extent: f64| {
-        if let Some(v) = len_field(ui, (key, id.0), label, name, now, w, u, extent.max(1.0), None) {
+        if let Some(v) = len_field(ui, (key, id.0), label, name, now, w, u, extent.max(1.0)) {
             out = Some(json!({"layer": id.0, key: v.round()}));
         }
     };
@@ -107,21 +106,18 @@ fn rows(app: &PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, now: &Placement, 
 
     caption(ui, tl!("Position"));
     pair(ui, |ui| {
-        let tag = crate::panels::hr_anim::field_tag(app, id, HrProp::X);
-        if let Some(v) = len_field(ui, ("x", id.0), "X", tl!("Position X"), now.pos[0] - zx, w, u, dw, tag) {
+        if let Some(v) = len_field(ui, ("x", id.0), "X", tl!("Position X"), now.pos[0] - zx, w, u, dw) {
             run.push(place(id, "x", v + zx));
         }
         ui.add_space(LINK_W + LABEL_GAP);
-        let tag = crate::panels::hr_anim::field_tag(app, id, HrProp::Y);
-        if let Some(v) = len_field(ui, ("y", id.0), "Y", tl!("Position Y"), now.pos[1] - zy, w, u, dh, tag) {
+        if let Some(v) = len_field(ui, ("y", id.0), "Y", tl!("Position Y"), now.pos[1] - zy, w, u, dh) {
             run.push(place(id, "y", v + zy));
         }
     });
 
     caption(ui, tl!("Rotation"));
     pair(ui, |ui| {
-        let tag = crate::panels::hr_anim::field_tag(app, id, HrProp::Rotation);
-        if let Some(v) = num_field(ui, ("r", id.0), "A", tl!("Rotation"), now.rotation, -360.0..=360.0, "°", w, tag) {
+        if let Some(v) = num_field(ui, ("r", id.0), "A", tl!("Rotation"), now.rotation, -360.0..=360.0, "°", w) {
             run.push(place(id, "rotation", v));
         }
     });
@@ -131,16 +127,14 @@ fn rows(app: &PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, now: &Placement, 
     let linked = ui.data(|d| d.get_temp::<bool>(link_key)).unwrap_or(true);
     let (sx, sy) = (now.scale[0] * 100.0, now.scale[1].abs() * 100.0);
     pair(ui, |ui| {
-        let tag = crate::panels::hr_anim::field_tag(app, id, HrProp::Scale);
-        if let Some(v) = num_field(ui, ("sx", id.0), "X", tl!("Scale X"), sx, 0.1..=100_000.0, "%", w, tag) {
+        if let Some(v) = num_field(ui, ("sx", id.0), "X", tl!("Scale X"), sx, 0.1..=100_000.0, "%", w) {
             let y = if linked && sx.abs() > 1e-6 { sy * v / sx } else { sy };
             run.push((PLACE_ID.into(), json!({"layer": id.0, "scaleX": v, "scaleY": y})));
         }
         if crate::icons::button(ui, if linked { "link" } else { "unlink" }, LINK_W, linked, tl!("Link width and height")).clicked() {
             ui.data_mut(|d| d.insert_temp(link_key, !linked));
         }
-        let tag = crate::panels::hr_anim::field_tag(app, id, HrProp::Scale);
-        if let Some(v) = num_field(ui, ("sy", id.0), "Y", tl!("Scale Y"), sy, 0.1..=100_000.0, "%", w, tag) {
+        if let Some(v) = num_field(ui, ("sy", id.0), "Y", tl!("Scale Y"), sy, 0.1..=100_000.0, "%", w) {
             let x = if linked && sy.abs() > 1e-6 { sx * v / sy } else { sx };
             run.push((PLACE_ID.into(), json!({"layer": id.0, "scaleX": x, "scaleY": v})));
         }
@@ -150,7 +144,7 @@ fn rows(app: &PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, now: &Placement, 
     let [bw, bh] = now.base;
     let [cw, ch] = now.size();
     pair(ui, |ui| {
-        if let Some(v) = len_field(ui, ("w", id.0), "W", tl!("Width"), cw, w, u, cw.max(1.0), None)
+        if let Some(v) = len_field(ui, ("w", id.0), "W", tl!("Width"), cw, w, u, cw.max(1.0))
             && bw > 0.0
         {
             let x = v / bw * 100.0;
@@ -158,7 +152,7 @@ fn rows(app: &PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, now: &Placement, 
             run.push((PLACE_ID.into(), json!({"layer": id.0, "scaleX": x, "scaleY": y})));
         }
         ui.add_space(LINK_W + LABEL_GAP);
-        if let Some(v) = len_field(ui, ("h", id.0), "H", tl!("Height"), ch, w, u, ch.max(1.0), None)
+        if let Some(v) = len_field(ui, ("h", id.0), "H", tl!("Height"), ch, w, u, ch.max(1.0))
             && bh > 0.0
         {
             let y = v / bh * 100.0;
@@ -169,11 +163,11 @@ fn rows(app: &PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, now: &Placement, 
 
     caption(ui, tl!("Pivot"));
     pair(ui, |ui| {
-        if let Some(v) = num_field(ui, ("px", id.0), "X", tl!("Pivot X"), now.pivot[0], -1e6..=1e6, "px", w, None) {
+        if let Some(v) = num_field(ui, ("px", id.0), "X", tl!("Pivot X"), now.pivot[0], -1e6..=1e6, "px", w) {
             run.push(place(id, "pivotX", v));
         }
         ui.add_space(LINK_W + LABEL_GAP);
-        if let Some(v) = num_field(ui, ("py", id.0), "Y", tl!("Pivot Y"), now.pivot[1], -1e6..=1e6, "px", w, None) {
+        if let Some(v) = num_field(ui, ("py", id.0), "Y", tl!("Pivot Y"), now.pivot[1], -1e6..=1e6, "px", w) {
             run.push(place(id, "pivotY", v));
         }
     });
@@ -209,7 +203,7 @@ fn pair(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 }
 
 /// A number field that reports its value once committed (drag released, Enter, focus lost) and
-/// changed by more than its rounding. `tag` colours and keys it in Animation mode.
+/// changed by more than its rounding.
 #[expect(clippy::too_many_arguments)]
 fn num_field(
     ui: &mut egui::Ui,
@@ -220,12 +214,10 @@ fn num_field(
     range: std::ops::RangeInclusive<f32>,
     suffix: &str,
     width: f32,
-    tag: Option<crate::panels::hr_anim::FieldTag>,
 ) -> Option<f64> {
     stacked_label(ui, tl!(label), &[tl!("X"), tl!("Y"), tl!("W"), tl!("H"), tl!("A")], LABEL_W, 2.0);
     let key = ui.make_persistent_id(("hr-transform-field", id));
     let mut v = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or(current as f32);
-    crate::panels::hr_anim::tag_next(ui, tag);
     let resp = widgets::value_field(ui, &mut v, range, suffix, width).accessible_name(name);
     commit(ui, key, resp, v).filter(|v| (v - current).abs() >= 0.01)
 }
@@ -241,13 +233,11 @@ fn len_field(
     width: f32,
     u: LenUnit,
     extent: f64,
-    tag: Option<crate::panels::hr_anim::FieldTag>,
 ) -> Option<f64> {
     stacked_label(ui, tl!(label), &[tl!("X"), tl!("Y"), tl!("W"), tl!("H"), tl!("A")], LABEL_W, 2.0);
     let key = ui.make_persistent_id(("hr-transform-field", id));
     let mut v = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or_else(|| u.shown(current, extent));
     let units = widgets::FieldUnits { unit: u.unit, dpi: u.dpi, ppi: u.ppi };
-    crate::panels::hr_anim::tag_next(ui, tag);
     let resp = widgets::value_field_len(ui, &mut v, -300_000.0..=300_000.0, u.unit.suffix(), width, units, extent).accessible_name(name);
     let px = commit(ui, key, resp, v)?;
     let px = u.px(px as f32, extent);

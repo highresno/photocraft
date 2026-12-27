@@ -107,8 +107,7 @@ pub fn target(l: &Layer, r: MaskRef) -> Vec<Act> {
     }
 }
 
-/// Paint on the active layer's layer mask (`on`) or on its content: the one switch the Layers
-/// panel and the Animation timeline both use.
+/// Paint on the active layer's layer mask (`on`) or on its content.
 pub(crate) fn set_layer_mask_target(app: &mut PhotocraftApp, on: bool) {
     app.end_filter_mask_view();
     app.ui.mask_target = on;

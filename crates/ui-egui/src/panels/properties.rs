@@ -134,11 +134,8 @@ fn layer_controls(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
 /// An Opacity or Fill (`key`) slider, applied as it moves: a drag is one history step, as with the
 /// Layers panel's sliders. Applying only when the drag stopped wrote back the old value, since the
 /// slider takes the pointer only while it is dragged or clicked, not on the release (#9683, #7601).
-pub(super) fn pct_slider(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer, targets: &serde_json::Value, key: &str, label: &str, current: f32) {
+pub(super) fn pct_slider(app: &mut PhotocraftApp, ui: &mut egui::Ui, targets: &serde_json::Value, key: &str, label: &str, current: f32) {
     let mut v = current * 100.0;
-    if key == "opacity" {
-        crate::panels::hr_anim::tag_next(ui, crate::panels::hr_anim::field_tag(app, layer.id, photocraft_doc::hr_anim::HrProp::Opacity)); // fork(animation): Animation mode
-    }
     let r = widgets::slider_row(ui, label, &mut v, 0.0..=100.0, "%", None);
     let stamp = r.id.with("drag-stamp");
     if r.drag_started() {

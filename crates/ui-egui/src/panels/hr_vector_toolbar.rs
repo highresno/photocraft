@@ -1,5 +1,5 @@
 //! fork(toolbar): the Pixel / Vector toolbars (UPSTREAM.md › Pixel / Vector toolbar switch); the
-//! switch itself is drawn by `hr_anim::switch` (title bar). Vector swaps the
+//! switch itself is drawn by `hr_mode_switch::switch` (title bar). Vector swaps the
 //! whole toolbar for a fixed, vector-focused set of tools; nothing else changes (panels,
 //! workspace and layout stay as they are). Each side remembers the tool it had, so switching
 //! back picks it up again. The choice is kept with the tool options
@@ -183,8 +183,6 @@ pub(crate) fn follow_mode(o: &mut crate::state::ToolOptions) {
     o.vector_mode = pen;
     o.shape_mode = shape;
 }
-
-// fork(toolbar, animation): the switch itself moved to `hr_anim::switch` (Pixel | Vector | Animation).
 
 /// The y at which to paint a one-line galley in `font` so its capitals are centred on `cy`.
 /// Centring the line box instead puts the text low, because the box holds descender room; using

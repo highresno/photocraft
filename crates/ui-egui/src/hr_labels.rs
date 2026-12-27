@@ -190,12 +190,8 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("vector.paintInside", &["Draw Inside", "Clip Inside"]),
     aka("path.join", &["Join Paths", "Connect"]),
     aka("path.cutAtAnchors", &["Split Path", "Break"]),
-    aka("anim.exportVideo", &["Render", "Render Video", "Render Queue", "Export Animation"]),
-    aka("anim.drawPerFrame", &["Frame by Frame", "Cel Animation", "Stop Motion", "Frame Animation", "Hand-drawn Animation"]),
-    aka("anim.maskPerFrame", &["Animate Mask", "Mask Animation", "Rotoscope", "Roto Mask"]),
     aka("view.hrPixelMode", &["Pixel Tools", "Raster Mode", "Pixel Persona"]),
     aka("view.hrVectorMode", &["Vector Tools", "Illustrator Mode", "Designer Persona"]),
-    aka("view.hrAnimationMode", &["Timeline", "Animate", "Motion"]),
     // Toolbar and tool switching (docs/fork/toolbar.md)
     aka("tools.hrToolList", &["All Tools", "Tool Picker", "Tool Switcher", "Quick Tools"]),
     aka("tool.nextInGroup", &["Cycle Tools", "Next Tool"]),
@@ -458,7 +454,7 @@ mod tests {
             let known = photocraft_engine::commands::find(f.id).is_some()
                 || crate::menu_catalog::CATALOG.iter().any(|r| r.3 == f.id)
                 || photocraft_engine::shell_commands::TOOLS.iter().any(|t| t.0 == f.id)
-                || photocraft_engine::shell_commands::SHELL_COMMANDS.iter().any(|c| c.0 == f.id); // the Pixel/Vector/Animation modes
+                || photocraft_engine::shell_commands::SHELL_COMMANDS.iter().any(|c| c.0 == f.id); // the Pixel/Vector modes
             assert!(known, "{} is not a command", f.id);
         }
         assert!(super::aliases("filter.cameraRaw").contains(&"Camera Raw Filter"));

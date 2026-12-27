@@ -9,54 +9,6 @@ pub(crate) const fn with_alpha(c: Color32, alpha: u8) -> Color32 {
     Color32::from_rgba_unmultiplied_const(c.r(), c.g(), c.b(), alpha)
 }
 
-/// Animation states (Blender's meanings): keyed, animated, changed but not keyed, recording.
-pub(crate) mod anim {
-    use egui::Color32;
-
-    /// A value with a keyframe on this frame.
-    pub(crate) const KEY: Color32 = Color32::from_rgb(217, 178, 58);
-    pub(crate) const KEY_INK: Color32 = Color32::from_rgb(29, 22, 6);
-    /// An animated value between keyframes.
-    pub(crate) const ANIM: Color32 = Color32::from_rgb(62, 127, 80);
-    pub(crate) const ANIM_INK: Color32 = Color32::from_rgb(233, 247, 236);
-    pub(crate) const ANIM_TEXT: Color32 = Color32::from_rgb(125, 211, 148);
-    /// Changed but not keyed yet.
-    pub(crate) const PEND: Color32 = Color32::from_rgb(208, 115, 47);
-    pub(crate) const PEND_INK: Color32 = Color32::from_rgb(31, 15, 4);
-    /// Auto Key (recording) on.
-    pub(crate) const REC: Color32 = Color32::from_rgb(229, 72, 77);
-    pub(crate) const REC_TEXT: Color32 = Color32::from_rgb(255, 179, 181);
-    /// A layer's clip bar on the timeline, its edge and its start dot.
-    pub(crate) const CLIP: Color32 = Color32::from_rgb(127, 224, 196);
-    pub(crate) const CLIP_FILL: Color32 = super::with_alpha(Color32::from_rgb(80, 210, 170), 40);
-    /// The line between a property's first and last keyframe.
-    pub(crate) const KEY_SPAN: Color32 = super::with_alpha(Color32::from_rgb(189, 189, 198), 60);
-    /// The dark outline round a keyframe.
-    pub(crate) const KEY_OUTLINE: Color32 = Color32::from_rgb(13, 13, 15);
-    /// fork(animation): the timeline's fixed tints, the same in every theme: a layer line's faint
-    /// band, the line under each row, the veil over a locked layer's line, the shade outside
-    /// Start..End, text on the accent (the playhead's frame number, a curve handle's ring), the
-    /// film strip's sprocket holes when on, and the easing curve's grid and frame.
-    pub(crate) fn row_tint() -> Color32 {
-        Color32::from_white_alpha(4)
-    }
-    pub(crate) fn row_line() -> Color32 {
-        Color32::from_white_alpha(8)
-    }
-    pub(crate) const LOCKED_VEIL: Color32 = Color32::from_black_alpha(40);
-    pub(crate) const OUT_OF_RANGE: Color32 = Color32::from_black_alpha(97);
-    pub(crate) const ON_ACCENT: Color32 = Color32::WHITE;
-    pub(crate) const STRIP_HOLE: Color32 = Color32::from_black_alpha(160);
-    pub(crate) fn ease_grid() -> Color32 {
-        Color32::from_white_alpha(10)
-    }
-    pub(crate) fn ease_frame() -> Color32 {
-        Color32::from_white_alpha(18)
-    }
-    /// A hovered preset's × in the easing panel.
-    pub(crate) const DELETE_HOT: Color32 = Color32::WHITE;
-}
-
 /// fork(transform): the veil over everything outside an isolated group (Move tool isolation mode), as
 /// Illustrator dims what is not isolated.
 pub(crate) const ISOLATION_VEIL: Color32 = with_alpha(Color32::WHITE, 140);

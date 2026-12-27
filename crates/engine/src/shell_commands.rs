@@ -77,10 +77,9 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("window.togglePanels", "Show/Hide All Panels", &[], None), // fork(panels): Tab is Focus Mode
     ("window.toggle.dock", "Show/Hide Panels", &[], Some("Shift+Tab")),
     ("window.hrFocusMode", "Focus Mode", &[], Some("Tab")), // fork(panels): UPSTREAM.md › Focus mode
-    // fork(search-names): the Pixel / Vector / Animation switch as commands, for Search and shortcuts (UPSTREAM.md › Every feature in Search).
+    // fork(search-names): the Pixel / Vector switch as commands, for Search and shortcuts (UPSTREAM.md › Every feature in Search).
     ("view.hrPixelMode", "Pixel Mode", &[], None),
     ("view.hrVectorMode", "Vector Mode", &[], None),
-    ("view.hrAnimationMode", "Animation Mode", &[], None),
     ("window.hrLooksLibrary", "Looks Library", &[], None), // fork(live-effects): UPSTREAM.md › Looks
     ("window.toggle.options", "Options", &["Window"], None),
     ("window.toggle.contextualTaskBar", "Contextual Task Bar", &["Window"], None),
