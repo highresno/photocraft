@@ -9,6 +9,9 @@
 //! A Move (`layer.translate`) carries the points itself by its exact offset ([`translate`]), so a
 //! flare on an empty layer (it has no content box) moves with it too. An edit that already
 //! changed an effect's settings placed its points itself, so [`follow`] leaves that layer alone.
+//!
+//! A layer that joins another artboard takes its points along: they become fractions of the new
+//! board and stay where they are on the image ([`rehome`]).
 
 use photocraft_doc::{Document, Layer, LayerContent, LayerId, hr_anim};
 use serde_json::{Value, json};
@@ -73,7 +76,13 @@ fn inverse(m: &[f64; 9]) -> Option<[f64; 9]> {
     ])
 }
 
-fn delta(before: &Layer, after: &Layer) -> Option<Delta> {
+/// Where layer `l` of `doc` has content of its own: a Vector layer without what its effects draw
+/// (Extrude's sides reach further and change with the point).
+fn own_box(doc: &Document, l: &Layer) -> photocraft_geom::Rect {
+    if crate::hr_vector_layer::is_vector_layer(l) { crate::hr_extrude_cmds::front_box(doc, l.id).unwrap_or(photocraft_geom::Rect::EMPTY) } else { hr_anim::content_box(l) }
+}
+
+fn delta((before_doc, before): (&Document, &Layer), (after_doc, after): (&Document, &Layer)) -> Option<Delta> {
     if let (Some(b), Some(a)) = (before.hr_xform.as_deref(), after.hr_xform.as_deref())
         && b.map != a.map
     {
@@ -82,7 +91,7 @@ fn delta(before: &Layer, after: &Layer) -> Option<Delta> {
         let turn = h[3].atan2(h[0]).to_degrees();
         return (scale.is_finite() && scale > 1e-6).then_some(Delta { h, scale, turn });
     }
-    let (bb, ab) = (hr_anim::content_box(before), hr_anim::content_box(after));
+    let (bb, ab) = (own_box(before_doc, before), own_box(after_doc, after));
     if bb.is_empty() || ab.is_empty() || bb == ab {
         return None;
     }
@@ -98,8 +107,9 @@ fn delta(before: &Layer, after: &Layer) -> Option<Delta> {
     Some(Delta { h: [s, 0.0, tx, 0.0, s, ty, 0.0, 0.0, 1.0], scale: s, turn: 0.0 })
 }
 
-/// Carry the stage's points by `d` (canvas `c` = [x0, y0, w, h]); `true` when anything changed.
-fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
+/// Carry the stage's points by `d`: fractions of canvas `c` ([x0, y0, w, h]) before, of `to` after;
+/// `true` when anything changed.
+fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4], to: [f64; 4]) -> bool {
     // Upstream's Lens Flare and the render filters place points in the layer's own pixels.
     if matches!(command, "filter.render.lensFlare" | "filter.render.clouds" | "filter.render.differenceClouds" | "filter.render.fibers") {
         return false;
@@ -116,8 +126,8 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
             h[0] * b + h[1] * dd,
             h[3] * a + h[4] * cc,
             h[3] * b + h[4] * dd,
-            (at[0] - c[0]) / c[2],
-            (at[1] - c[1]) / c[3],
+            (at[0] - to[0]) / to[2],
+            (at[1] - to[1]) / to[3],
         ];
         if new.iter().any(|v| !v.is_finite()) {
             return false;
@@ -129,7 +139,7 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
     let mut point = |obj: &mut serde_json::Map<String, Value>, kx: &str, ky: &str| {
         let (Some(x), Some(y)) = (obj.get(kx).and_then(Value::as_f64), obj.get(ky).and_then(Value::as_f64)) else { return };
         let q = d.map([c[0] + x * c[2], c[1] + y * c[3]]);
-        let (nx, ny) = ((q[0] - c[0]) / c[2], (q[1] - c[1]) / c[3]);
+        let (nx, ny) = ((q[0] - to[0]) / to[2], (q[1] - to[1]) / to[3]);
         if nx.is_finite() && ny.is_finite() {
             obj.insert(kx.into(), json!((nx * 10000.0).round() / 10000.0));
             obj.insert(ky.into(), json!((ny * 10000.0).round() / 10000.0));
@@ -137,7 +147,8 @@ fn follow_params(command: &str, p: &mut Value, d: &Delta, c: [f64; 4]) -> bool {
         }
     };
     // fork(pixel-effects): Extrude's Lock to Image keeps its vanishing point where it is (UPSTREAM.md › Extrude).
-    let locked = command == crate::hr_extrude_cmds::EXTRUDE && o.get("lockToImage").and_then(Value::as_bool) == Some(true);
+    let locked = command == crate::hr_extrude_cmds::EXTRUDE && o.get("lockToImage").and_then(Value::as_bool) == Some(true)
+        && c == to;
     for (kx, ky) in PAIRS.into_iter().filter(|(kx, _)| !(locked && *kx == "pointX")) {
         point(o, kx, ky);
     }
@@ -220,7 +231,7 @@ pub(crate) fn translate(before: &Document, doc: &mut Document, ids: &[LayerId], 
         let mut changed = false;
         if let Some(sm) = doc.layer_mut(id).and_then(Layer::filter_stack_mut) {
             for f in &mut sm.smart_filters {
-                changed |= follow_params(&f.command, &mut f.params, &d, c);
+                changed |= follow_params(&f.command, &mut f.params, &d, c, c);
             }
         }
         // fork(live-effects): a slow stack is left stale: the background render picks it up (hr_live_async).
@@ -262,26 +273,73 @@ pub(crate) fn follow(before: &Document, doc: &mut Document) {
             continue;
         }
         // Its artboard moved with it: the points, fractions of the board, already ride along.
-        if canvas(before, l.id) != canvas(doc, l.id) {
+        // (On another board by now: `rehome` comes after this.)
+        if before.artboard_of(l.id) == doc.artboard_of(l.id) && canvas(before, l.id) != canvas(doc, l.id) {
             continue;
         }
-        if let Some(d) = delta(old, l) {
+        if let Some(d) = delta((before, old), (doc, l)) {
             todo.push((l.id, d));
         }
     }
+    let mut changed = Vec::new();
     for (id, d) in todo {
-        let c = canvas(doc, id);
-        let mut changed = false;
-        if let Some(sm) = doc.layer_mut(id).and_then(Layer::filter_stack_mut) {
-            for f in &mut sm.smart_filters {
-                changed |= follow_params(&f.command, &mut f.params, &d, c);
-            }
+        let c = canvas(before, id);
+        if follow_layer(doc, id, &d, c, c) {
+            changed.push(id);
         }
+    }
+    for id in rehome(before, doc) {
+        if !changed.contains(&id) {
+            changed.push(id);
+        }
+    }
+    if changed.iter().any(|id| doc.layer(*id).is_some_and(crate::hr_vector_layer::is_vector_layer)) {
+        // Extrude's sides are shapes: draw them from where the point is now.
+        crate::cmd::hr_vector_fx::refresh(doc);
+    }
+    for id in changed {
         // fork(live-effects): a slow stack is left stale: the background render picks it up (hr_live_async).
-        if changed && !doc.layer(id).and_then(|l| l.effects.live.as_deref()).is_some_and(crate::cmd::hr_live_async::defer) {
+        if !doc.layer(id).and_then(|l| l.effects.live.as_deref()).is_some_and(crate::cmd::hr_live_async::defer) {
             let _ = crate::fx_layer_cmds::refresh_live_layer(doc, id);
         }
     }
+}
+
+/// [`follow_params`] on every effect of layer `id`.
+fn follow_layer(doc: &mut Document, id: LayerId, d: &Delta, c: [f64; 4], to: [f64; 4]) -> bool {
+    let mut changed = false;
+    if let Some(sm) = doc.layer_mut(id).and_then(Layer::filter_stack_mut) {
+        for f in &mut sm.smart_filters {
+            changed |= follow_params(&f.command, &mut f.params, d, c, to);
+        }
+    }
+    changed
+}
+
+/// The points of layers this edit put on another artboard, from fractions of the board they left to
+/// fractions of the one they joined, so they stay where they are on the image. A layer without a
+/// place of its own (an Adjustment Layer, an empty layer) that wasn't dragged there keeps its
+/// fractions: the effect sits on the new board as it did on the old. Returns the changed layers.
+fn rehome(before: &Document, doc: &mut Document) -> Vec<LayerId> {
+    let mut todo = Vec::new();
+    for (_, _, l) in doc.walk() {
+        let Some(sm) = l.filter_stack().filter(|sm| !sm.smart_filters.is_empty()) else { continue };
+        let Some(old) = before.layer(l.id) else { continue };
+        if before.artboard_of(l.id) == doc.artboard_of(l.id) {
+            continue;
+        }
+        let placeless = crate::fx_layer_cmds::is_effect(sm) || own_box(doc, l).is_empty();
+        if placeless && !params_changed(old, l) {
+            continue;
+        }
+        let (c, to) = (canvas(before, l.id), canvas(doc, l.id));
+        if c != to {
+            todo.push((l.id, c, to));
+        }
+    }
+    let still = Delta { h: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], scale: 1.0, turn: 0.0 };
+    todo.retain(|(id, c, to)| follow_layer(doc, *id, &still, *c, *to));
+    todo.into_iter().map(|(id, ..)| id).collect()
 }
 
 #[cfg(test)]
@@ -292,7 +350,7 @@ mod tests {
     fn a_flare_moves_scales_and_turns_with_its_layer() {
         let d = Delta { h: [2.0, 0.0, 10.0, 0.0, 2.0, 20.0, 0.0, 0.0, 1.0], scale: 2.0, turn: 30.0 };
         let mut p = json!({"flares": [{"x": 0.5, "y": 0.5, "size": 100.0, "angle": 170.0}], "opticalX": 0.0, "opticalY": 0.0});
-        assert!(follow_params("filter.render.hrLensFlare", &mut p, &d, [0.0, 0.0, 100.0, 100.0]));
+        assert!(follow_params("filter.render.hrLensFlare", &mut p, &d, [0.0, 0.0, 100.0, 100.0], [0.0, 0.0, 100.0, 100.0]));
         let f = &p["flares"][0];
         assert!((f["x"].as_f64().unwrap() - 1.1).abs() < 1e-6 && (f["y"].as_f64().unwrap() - 1.2).abs() < 1e-6);
         assert!((f["size"].as_f64().unwrap() - 200.0).abs() < 1e-6);

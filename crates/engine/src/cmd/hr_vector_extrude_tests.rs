@@ -98,3 +98,23 @@ fn a_vanishing_point_stays_put_in_the_sharp_view() {
     assert!(dark > 500, "the depth shows: {dark}");
     assert!(off * 12 < dark, "{off} of {dark} differ");
 }
+
+#[test]
+fn the_vanishing_point_follows_a_scaled_vector_layer() {
+    let mut s = crate::Session::new();
+    s.execute("file.new", json!({"width": 400, "height": 400, "background": "transparent"})).unwrap();
+    let made = s.execute("shape.create", json!({"rect": [50, 50, 80, 80], "fill": "#808080"})).unwrap();
+    let shape = photocraft_doc::LayerId(made["layer"].as_u64().unwrap());
+    s.edit("wrap", |doc, _| {
+        crate::hr_vector_layer::adopt_loose(doc);
+        Ok(())
+    })
+    .unwrap();
+    let v = crate::hr_vector_layer::owner(&s.active().unwrap().doc, shape).unwrap();
+    s.execute("layer.select", json!({"layer": v.0})).unwrap();
+    s.execute(EXTRUDE_STAGE, json!({"type": "vanishingPoint", "pointX": 0.5, "pointY": 0.4, "pointDepth": 50})).unwrap();
+    s.execute("edit.transform", json!({"layer": v.0, "matrix": [2.0, 0.0, 0.0, 2.0, -50.0, -50.0]})).unwrap();
+    let p = &s.active().unwrap().doc.layer(v).unwrap().filter_stack().unwrap().smart_filters[0].params;
+    let at = [p["pointX"].as_f64().unwrap(), p["pointY"].as_f64().unwrap()];
+    assert!((at[0] - 0.875).abs() < 0.02 && (at[1] - 0.675).abs() < 0.02, "{at:?}");
+}

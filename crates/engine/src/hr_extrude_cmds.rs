@@ -109,8 +109,15 @@ pub fn front_box(doc: &Document, id: photocraft_doc::LayerId) -> Option<Rect> {
             .filter(|(_, _, s)| matches!(s.content, photocraft_doc::LayerContent::Shape(_)) && s.visible && !crate::cmd::hr_vector_fx::is_generated(s))
             .filter(|(_, _, s)| crate::hr_vector_layer::owner(doc, s.id) == Some(id))
             .fold(Rect::EMPTY, |b, (_, _, s)| {
-                let r = photocraft_compose::layer_bounds(s, doc.bounds());
-                if b.is_empty() { r } else { b.union(&r) }
+                // The shape as drawn, whichever artboard it hangs past.
+                let r = photocraft_doc::hr_anim::content_box(s);
+                if r.is_empty() {
+                    b
+                } else if b.is_empty() {
+                    r
+                } else {
+                    b.union(&r)
+                }
             })
     } else {
         photocraft_doc::hr_anim::content_box(l)

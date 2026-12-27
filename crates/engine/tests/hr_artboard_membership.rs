@@ -403,3 +403,46 @@ fn reveal_all_shows_shapes_past_the_edge() {
     let r = doc.layer(doc.artboards()[0].0).unwrap().artboard().unwrap().rect;
     assert_eq!((r.width(), r.height()), (150, 80));
 }
+
+/// An effect's point stays where it is on the image when its layer joins another artboard, and
+/// Extrude's handles start on the layer there (UPSTREAM.md › Extrude). Before, the point stayed the
+/// same fraction of its board, so it jumped as far as the boards lie apart.
+#[test]
+fn a_vanishing_point_keeps_its_place_when_its_layer_changes_board() {
+    for (lock, vector) in [(false, false), (true, false), (false, true), (true, true)] {
+        let (mut s, a, b) = two_boards();
+        let (ra, rb) = (rect_of(&s, a), rect_of(&s, b));
+        let mut layer = s.active().unwrap().active_layer.unwrap();
+        if vector {
+            let made = id(&s.execute("shape.create", json!({"rect": [rb.x0 + 5, rb.y0 + 5, 20, 20], "fill": "#808080"})).unwrap());
+            s.edit("wrap", |doc, _| {
+                photocraft_engine::hr_vector_layer::adopt_loose(doc);
+                Ok(())
+            })
+            .unwrap();
+            layer = photocraft_engine::hr_vector_layer::owner(&s.active().unwrap().doc, made).unwrap();
+            s.execute("layer.select", json!({"layer": layer.0})).unwrap();
+        }
+        assert_eq!(board_of(&s, layer), Some(b));
+        s.execute("filter.stylize.hrExtrude", json!({"type": "vanishingPoint", "pointX": 0.5, "pointY": 0.75, "pointDepth": 50, "lockToImage": lock})).unwrap();
+        let point = |s: &Session| {
+            let doc = &s.active().unwrap().doc;
+            let p = &doc.layer(layer).unwrap().filter_stack().unwrap().smart_filters[0].params;
+            let r = photocraft_engine::artboard_cmds::hr_canvas::layer_rect(doc, layer);
+            [f64::from(r.x0) + p["pointX"].as_f64().unwrap() * f64::from(r.width()), f64::from(r.y0) + p["pointY"].as_f64().unwrap() * f64::from(r.height())]
+        };
+        let front = |s: &Session| photocraft_engine::hr_extrude_cmds::front_box(&s.active().unwrap().doc, layer).unwrap();
+        let (was, box_was) = (point(&s), front(&s));
+        assert!(rb.contains_rect(&box_was), "the handles start on the layer's own board: {box_was:?} in {rb:?}");
+        // Dragged onto the board beside it, as the Move tool sends it.
+        let dx = ra.x0 - rb.x0;
+        let at = [f64::from(ra.x0) + 20.0, f64::from(ra.y0) + 20.0];
+        s.execute("layer.translate", json!({"layer": layer.0, "dx": dx, "dy": 4, "nest": true, "at": at})).unwrap();
+        assert_eq!(board_of(&s, layer), Some(a), "lock {lock}, vector {vector}");
+        let now = point(&s);
+        let want = if lock { was } else { [was[0] + f64::from(dx), was[1] + 4.0] };
+        assert!((now[0] - want[0]).abs() < 0.1 && (now[1] - want[1]).abs() < 0.1, "lock {lock}, vector {vector}: {was:?} to {now:?}, not {want:?}");
+        let f = front(&s);
+        assert_eq!((f.x0, f.y0), (box_was.x0 + dx, box_was.y0 + 4));
+    }
+}

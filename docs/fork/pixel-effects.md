@@ -354,3 +354,5 @@ with `"destructive": true` edits pixels.
   Fixes from the full app test).
 - 2026-12-26: Extrude (grill in thread "/-grillme"); the blocks and pyramids Extrude left the menu
   and Search.
+- 2026-12-27: effect points keep their place when their layer joins another artboard
+  (`hr_flare_follow::rehome`, UPSTREAM.md › Extrude).

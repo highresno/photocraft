@@ -57,6 +57,10 @@ asks for a round.
   other layers are computed from the alpha again in the sharp zoomed-in view. PSD gets pixels.
 - The original's Extrude filter (blocks and pyramids, `filter.stylize.extrude`) is gone from the
   menu and Search; its command stays, so old files and actions render the same.
+- 2026-12-27: with several artboards, the vanishing point (and every other point an effect places on
+  the image: flares, blur pins, centres) stays put when its layer joins another board; it used to
+  jump by the distance between the boards (`cmd/hr_flare_follow.rs` `rehome`, test in
+  `tests/hr_artboard_membership.rs`). A Vector layer's own box leaves the sides out there.
 - Why: Magnus asked for a way to fake 3D on text, shapes and cut-outs (grill 2026-12-26: flat
   front, no turning in 3D, no rounded edges; the old filter out of the menu and Search).
 - Files: `crates/algo/src/hr_looks/extrude.rs` (new; `Look::Extrude` in `hr_looks/mod.rs`),
