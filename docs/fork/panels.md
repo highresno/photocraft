@@ -132,8 +132,7 @@ Slug: `panels` · Code tag: `fork(panels)` · Last reviewed: 2026-12-12
   workspaces, the toolbar (`toolbar` area: Q tool list, `show_toolbar`) 
   and `widgets/tab_strip.rs`.
 - Used by: `menus-prompts` (task bar opacity), `toolbar` (Focus hides the toolbar unless Tools is
-  chosen, `hr_tool_list.rs` reads `hr_focus`), `animation` (`hr_anim` uses the switcher's height
-  `H`; timeline hidden in Focus), `vector-panels`/`image-trace`/`artboards` (their panels in
+  chosen, `hr_tool_list.rs` reads `hr_focus`), `vector-panels`/`image-trace`/`artboards` (their panels in
   `PANELS` rely on the Window-menu rule and get icons here).
 - Removing this area breaks: nothing else's code except those reads of `hr_focus`,
   `hr_focus_mode::bar_fill`.
@@ -145,8 +144,7 @@ Slug: `panels` · Code tag: `fork(panels)` · Last reviewed: 2026-12-12
    `title_bar.rs` restore the search button and the upstream workspace dropdown (or set
    `HR_LAYOUTS = false` first and drop the branch). In `frame.rs` drop the `focus` /
    `focus_layout` branches and guards.
-3. Replace the reads elsewhere: `hr_tool_list.rs` (`hr_focus`), `hr_anim.rs` (`H` → the options
-   bar's `CONTROL_H`), `task_bar.rs` (`bar_fill`).
+3. Replace the reads elsewhere: `hr_tool_list.rs` (`hr_focus`), `task_bar.rs` (`bar_fill`).
 4. Remove the FEATURES rows for `window.workspace.*`/`window.hrFocusMode` and the GLOSSARY rows.
 5. Prefs: `focusWindowOpacity` can go (unknown keys are ignored). Saved layouts and
    `panelLayout` keep loading (extra `hrDock`/`hr_*` keys are ignored by serde).

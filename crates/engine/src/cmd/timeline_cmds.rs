@@ -39,21 +39,10 @@ fn with_timeline(s: &mut Session, f: impl FnOnce(&mut Option<Timeline>)) -> Resu
         t.clamp();
     }
     crate::video_cmds::sync(&mut doc);
-    crate::cmd::hr_anim_cmds::apply(&mut doc); // fork(animation): the playhead shows the frame's animated values
     // Storing and syncing video frames bypasses edit_with: apply the same scratch guard.
     photocraft_raster::spill::check_since(generation).and_then(|()| doc.scratch_health()).map_err(EngineError::Other)?;
-    // fork(animation): report what the frame change repainted. Without it the canvas kept the previous
-    // command's redraw area and showed stale pixels of animated, per-frame and video layers
-    // while their thumbnails moved on (UPSTREAM.md › Animation mode).
-    let damage = crate::layer_multi_cmds::step_damage(&st.doc, &doc);
-    // fork(animation): opening the Timeline and moving the playhead are no edits: a saved file stays saved.
-    let playhead = |t: &Option<Timeline>| t.clone().map(|t| Timeline { current: 0, ..t });
-    let moved = st.doc.timeline.is_some() && playhead(&st.doc.timeline) == playhead(&doc.timeline);
-    let clean = st.saved_revision == st.revision;
-    let before = std::mem::replace(&mut st.doc, Arc::new(doc));
-    let clean = clean && (moved || st.keeps_clean(&before));
-    st.bump_revision(clean);
-    st.last_damage = damage;
+    st.doc = Arc::new(doc);
+    st.revision += 1;
     info(s)
 }
 
@@ -292,7 +281,7 @@ mod tests {
                     s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
                     let st = s.active_mut().unwrap();
                     let mut doc = (*st.doc).clone();
-                    doc.timeline = Some(Timeline { fps: f32::NAN, duration, current, work_start: usize::MAX, work_end: 0, hr_tracks: Vec::new() });
+                    doc.timeline = Some(Timeline { fps: f32::NAN, duration, current, work_start: usize::MAX, work_end: 0 });
                     st.doc = Arc::new(doc);
                     let r = s.execute(cmd, json!({})).unwrap_or_else(|e| panic!("{cmd} d={duration} c={current}: {e}"));
                     let t = &r["timeline"];

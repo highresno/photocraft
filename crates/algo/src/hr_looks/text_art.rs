@@ -79,7 +79,6 @@ pub struct Settings {
     /// Code Rain: how much the falling streams decide what shows, 0–100.
     pub trails: f32,
     pub seed: f32,
-    pub time: f32,
     #[serde(skip)]
     pub atlas: Atlas,
 }
@@ -97,7 +96,6 @@ impl Default for Settings {
             invert: false,
             trails: 60.0,
             seed: 1.0,
-            time: 0.0,
             atlas: Atlas::default(),
         }
     }
@@ -206,8 +204,7 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
     let b = ctx.bounds;
     let (cw, ch) = s.cell();
     let glyphs = count(s);
-    let seed = seed_at(s.seed, 0.0);
-    let t = clampf(s.time, 0.0, 1e7, 0.0);
+    let seed = seed_at(s.seed);
     let rows = (b.height() as f32 / ch.max(1) as f32).ceil().max(1.0);
     let trails = clampf(s.trails, 0.0, 100.0, 60.0) / 100.0;
     let green = [0.2, 1.0, 0.35];
@@ -224,13 +221,12 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
             let v = s.tone(lum(avg));
             // Which glyph, how bright, and whether it is a stream's head.
             let (g, bright, head) = if s.kind == Kind::CodeRain {
-                let speed = 0.25 + hash01(gx, 0, 50, seed) * 0.6;
                 let len = 4.0 + trails * rows * (0.3 + hash01(gx, 1, 51, seed) * 0.7);
                 let span = rows + len;
-                let headrow = (hash01(gx, 2, 52, seed) * span + t * speed).rem_euclid(span);
+                let headrow = hash01(gx, 2, 52, seed) * span;
                 let d = headrow - gy as f32;
                 let rain = if (0.0..len).contains(&d) { 1.0 - d / len } else { 0.0 };
-                let flick = (t * (0.2 + hash01(gx, gy, 53, seed) * 0.6) + hash01(gx, gy, 54, seed) * 8.0).floor() as i32;
+                let flick = (hash01(gx, gy, 54, seed) * 8.0).floor() as i32;
                 let g = 1 + (hash01(gx, gy.wrapping_add(flick.wrapping_mul(977)), 55, seed) * (glyphs.saturating_sub(1)) as f32) as usize;
                 (g.min(glyphs.saturating_sub(1)), v * (1.0 - trails + trails * rain), (0.0..1.0).contains(&d) && trails > 0.0)
             } else {

@@ -104,7 +104,7 @@ fn content(doc: &Document, l: &Layer) -> Rect {
         LayerContent::Smart(sm) if crate::fx_layer_cmds::is_effect(sm) => crate::artboard_cmds::hr_canvas::layer_rect(doc, l.id),
         // A Vector layer: the box of the shapes it draws.
         _ if crate::hr_vector_layer::is_vector_layer(l) => photocraft_compose::layer_bounds(l, doc.bounds()),
-        _ => photocraft_doc::hr_anim::content_box(l),
+        _ => photocraft_doc::hr_pose::content_box(l),
     }
 }
 

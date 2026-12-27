@@ -127,8 +127,6 @@ pub struct Settings {
     /// The noise's origin, in fractions of the reference area (0.5 = its centre).
     pub offset_x: f32,
     pub offset_y: f32,
-    /// Pixels the origin has drifted (Animate's Drift).
-    pub drift_px: [f32; 2],
     /// 1–20 octaves; a fraction fades the last one in.
     pub complexity: f32,
     /// 0–100 %: each octave's strength against the one before.
@@ -168,7 +166,6 @@ impl Default for Settings {
             scale_y: 100.0,
             offset_x: 0.5,
             offset_y: 0.5,
-            drift_px: [0.0, 0.0],
             complexity: 6.0,
             sub_influence: 70.0,
             sub_scaling: 56.0,
@@ -232,8 +229,8 @@ fn plan(s: &Settings, bounds: Rect) -> Plan {
     let sx = cell * clampf(s.scale_x, 10.0, 1000.0, 100.0) / 100.0;
     let sy = cell * clampf(s.scale_y, 10.0, 1000.0, 100.0) / 100.0;
     let origin = [
-        bounds.x0 as f32 + clampf(s.offset_x, -100.0, 100.0, 0.5) * bounds.width() as f32 + clampf(s.drift_px[0], -1e7, 1e7, 0.0),
-        bounds.y0 as f32 + clampf(s.offset_y, -100.0, 100.0, 0.5) * bounds.height() as f32 + clampf(s.drift_px[1], -1e7, 1e7, 0.0),
+        bounds.x0 as f32 + clampf(s.offset_x, -100.0, 100.0, 0.5) * bounds.width() as f32,
+        bounds.y0 as f32 + clampf(s.offset_y, -100.0, 100.0, 0.5) * bounds.height() as f32,
     ];
     // The area's top-left corner, from the origin.
     let corner = [bounds.x0 as f32 - origin[0], bounds.y0 as f32 - origin[1]];

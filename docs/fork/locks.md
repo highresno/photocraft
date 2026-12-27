@@ -13,8 +13,7 @@ Slug: `locks` · Code tag: `fork(locks)` · Last reviewed: 2026-12-12
 - **The locked toast.** A refused change shows a card at the bottom right: `Layer "X" is locked`
   with **Unlock** and **OK**. It goes after 4 s, stays while the pointer is on it, and stacks
   above an update toast instead of covering it. Upstream's "Could not use the … tool because the
-  layer is locked." alerts become the same toast; so do locked keyframes and drawings in the
-  timeline. Unlock frees the layer (or the locked group around it); on the real Background it
+  layer is locked." alerts become the same toast. Unlock frees the layer (or the locked group around it); on the real Background it
   makes it a normal layer, as the padlock does.
 - **Mixed selections.** With locked and unlocked layers selected, a command skips the locked ones
   (they leave the selection) and runs on the rest. Select All Layers leaves locked layers out.
@@ -74,19 +73,18 @@ A violation puts the before-document back and returns `Layer "X" is locked`. The
 `narrow_selection` drops locked layers from a mixed selection and `dispatch` runs again once.
 Background jobs (filters) are checked in `apply_job` the same way. Document-wide commands are
 exempt (`EXEMPT_PREFIXES`: `image.`, `file.`, `history.`, `actions.`, `layerComp.`, `document.`,
-`view.`, `edit.undo/redo/purge`, `timeline.`; `EXEMPT`: `layer.flattenImage`, `anim.setFps`,
+`view.`, `edit.undo/redo/purge`, `timeline.`; `EXEMPT`: `layer.flattenImage`,
 `layer.smartObjects.convertToSmartObject`). An artboard origin shift is replayed on `before`
 first so it is not an edit (artboards area).
 
-Commands that can refuse up front call `refuse_if_locked(cmd, doc, id)` (animation keys, frame
-drawings, mask frames). Every refusal is noted in a static `LAST_REFUSAL` (`note_refusal_for`)
+Every refusal is noted in a static `LAST_REFUSAL` (`note_refusal_for`)
 with the layer that owns the lock (`lock_owner_of`).
 
 **Shell.** `PhotocraftApp::ui` (`app.rs`) calls `hr_lock_toast::take` (moves the refusal into the
 toast and clears the same status-bar text) and `hr_lock_toast::show` every frame.
 `dialogs::show` hands every Error dialog to `hr_lock_toast::adopt`, which turns upstream's
 "… layer is locked." alerts into the toast (the dialog still opens first, so automation and tests
-see it). `hr_lock_toast::refuse(app, id)` is for refusals the shell makes itself (the timeline).
+see it). `hr_lock_toast::refuse(app, id)` is for refusals the shell makes itself.
 `paint_above_locked_background` runs first in `canvas/tool_input.rs::press_refused`. The card
 itself is the shared toast `widgets/hr_toast.rs` (also the Updates toasts).
 
@@ -132,9 +130,7 @@ upstream's `Layer::locks`.
   - `crates/ui-egui/src/menu_catalog.rs` - Layer › Unlock All Layers.
   - `crates/ui-egui/src/tools/vector_ui/path_ops.rs` - `pick_shape_at` skips locked layers.
 - **Hooks in other areas' fork files**: `cmd/hr_registry.rs` (specs), `cmd/artboard_cmds/hr_model.rs`
-  (`locked_background`, artboards), `cmd/hr_anim_cmds.rs`, `cmd/hr_frames_cmds.rs`,
-  `cmd/hr_mask_frames_cmds.rs` (`refuse_if_locked`), `panels/hr_anim.rs` (`hr_lock_toast::refuse`
-  for locked keys/drawings), `panels/layer_row.rs` (⌥-click → `LOCK_OTHERS`), `hr_update/mod.rs`
+  (`locked_background`, artboards), `panels/layer_row.rs` (⌥-click → `LOCK_OTHERS`), `hr_update/mod.rs`
   (uses `hr_toast`).
 - **Data and settings**: none of its own (upstream `Layer::locks`, saved by upstream).
 - **Shared maps**: `hr_labels.rs` FEATURES rows `layer.unlockAll`, `layer.lockOthers`;
@@ -146,10 +142,9 @@ upstream's `Layer::locks`.
 - Needs upstream's `Locks`, `Document::effective_locks`/`locks_at`, history snapshots in
   `dispatch`, and `layer_multi_cmds::surfaces_same`/`layer_bounds`/`set_selection`.
 - Used by [artboards](artboards.md) (locked board Background, origin shift),
-  [layers-panel](layers-panel.md) (row padlock, Lock Others), animation (keys and drawings refuse
-  up front), [updater](README.md) (toast card), [transform](README.md) (`hr_xform` is compared).
+  [layers-panel](layers-panel.md) (row padlock, Lock Others), [updater](README.md) (toast card), [transform](README.md) (`hr_xform` is compared).
 - Removing it breaks: Lock Others on the padlock, the locked board Background (it would be an
-  unlocked fill), timeline refusals (they would need their own message again).
+  unlocked fill).
 
 ## Removing it entirely
 
@@ -157,9 +152,7 @@ upstream's `Layer::locks`.
    while the updater uses it).
 2. Revert the hook lines listed above to upstream; drop the `hr_registry.rs` line, the menu row,
    the two `hr_labels.rs` rows and the glossary/components rows.
-3. In `hr_anim_cmds.rs`, `hr_frames_cmds.rs`, `hr_mask_frames_cmds.rs` replace `refuse_if_locked`
-   with a plain `effective_locks(id).all` check returning an error; in `panels/hr_anim.rs`
-   replace `hr_lock_toast::refuse` with a status-bar message; in `layer_row.rs` drop the ⌥-click.
+3. In `layer_row.rs` drop the ⌥-click.
 4. Decide whether new docs/boards keep a locked Background (`hr_model::locked_background`).
 5. `cargo check -p photocraft-engine -p photocraft-ui-egui`; `git grep "fork(locks"` is empty.
 
@@ -202,7 +195,7 @@ upstream's `Layer::locks`.
   (`28881fe`), locked Background in new docs/boards, paint above it (`d95b557`), pixels/position
   locks, jobs, mixed selections, clicks through locked layers.
 - 2026-12-12: review: tags, this doc; toasts stack, toast stays under the pointer and always names
-  the layer, timeline refusals use the toast, per-frame masks compared.
+  the layer.
 - 2026-12-12: refused at the press with a no-entry pointer (`hr_lock_press.rs`) for painting,
   Move, Direct/Path Selection and the Vector reshape tools; Free Transform skips locked layers.
 - 2026-12-12: Lock Transparent Pixels in the guard (`transparency_kept`).

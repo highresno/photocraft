@@ -12,7 +12,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Text of a message to a person (status, notice, error) | `hr_messages.rs` `plain`, `worth_saying` | one wording for a locked layer; drops file paths and engine words |
 | Name of a settings or dialog field from its key (`dontEnlarge` → Don't Enlarge, `srgb` → sRGB) | `hr_field_names.rs` `field` | Preferences, form dialogs, effect dialogs; never print a key yourself |
 | Colours, radii, fonts | `theme::Tokens::get(ctx)` (`t.text`, `t.text_dim`, `t.accent`…), `theme::medium(size)` | never `Color32::from_rgb` in a widget |
-| Fixed-meaning colours (animation states, layer kinds) | `hr_tokens.rs` (`anim::KEY`, `kind::VECTOR`…, `with_alpha`) | same in every theme; add new ones here, never literals |
+| Fixed-meaning colours (layer kinds) | `hr_tokens.rs` (`kind::VECTOR`…, `with_alpha`) | same in every theme; add new ones here, never literals |
 | Layer kind names and colour lookup (PIX/VEC/TXT/ADJ/SMO/FIL) | `panels/hr_layers_finder.rs` `kind_of`, `kind_color` | every place that colours a layer kind |
 | Options bar sizes | `widgets/bar.rs` (26pt controls, gaps) | the shared widgets read it while the bar draws |
 | Panel icon buttons and small hints (fork panels) | `panels/hr_vector_panels.rs` `icon_button`, `hint` | Stroke, Align, Pathfinder panels |
@@ -53,7 +53,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Number with a log slider from 0 (wide pixel ranges) | `widgets/hr_log_row.rs` `log_row` | Blur's strength on the pins (0–1000 px) |
 | Tabs that fit any width | `widgets/tab_strip.rs` (`fit`, `overflow_button`) | panel tabs, layout tabs |
 | Tabs you drag to reorder and rename in place | `panels/hr_layout_tabs.rs` | the title bar's layouts |
-| Pixel / Vector / Animation switch (title bar) | `panels/hr_mode_switch.rs` `switch`, `widths`, `sides`, `paint` | one look in both places; modes in `hr_anim::Mode` |
+| Pixel / Vector switch (title bar) | `panels/hr_mode_switch.rs` `switch`, `widths`, `sides`, `paint` | one look in both places; modes in its `Mode` |
 
 ## Menus, prompts, popovers
 
@@ -61,7 +61,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 |---|---|---|
 | Menu that opens on press (panel buttons) | `widgets/press_menu.rs` | |
 | Layer right-click menu (rows, effects) | `panels/layer_menu_ui.rs` `entries`, `show`, `show_effects` | one builder for layer and effect rows |
-| Mask right-click menu, clicks, drawing, drag and drop (layer, vector, effect, Effects masks) | `panels/hr_mask_kit.rs` `menu`, `modifier_click`, `target`, `remove`, `paint_thumb`, `set_layer_mask_target` (Layers + timeline), `start_drag`, `drop_on`, `trash_action`; engine `layer.mask.transfer`, `layer.mask.selection` | ONE for every mask kind; items a kind can't do are greyed |
+| Mask right-click menu, clicks, drawing, drag and drop (layer, vector, effect, Effects masks) | `panels/hr_mask_kit.rs` `menu`, `modifier_click`, `target`, `remove`, `paint_thumb`, `set_layer_mask_target` (Layers), `start_drag`, `drop_on`, `trash_action`; engine `layer.mask.transfer`, `layer.mask.selection` | ONE for every mask kind; items a kind can't do are greyed |
 | Mask Properties (sliders, mask buttons, overlay settings) and the mask overlay | `panels/hr_mask_props.rs` `targeted`, `show`; `panels/hr_mask_overlay.rs`; vector: `tools/hr_vector_mask_view.rs` | ONE section for every mask kind; overlay colour/opacity/on-off is one preference (`layerMaskOverlay`) |
 | Effects menu (search, Pixel / Vector / Looks tabs; Layer Styles a Pixel group) = Add Effect menu | `menus/hr_effects_tabs.rs` (`content`, `add_effect_menu`), groups in `menus/hr_effects_layout.rs`; `dialogs/layer_style.rs` `show_add_effect_menu`, `add_effect` | menu bar Effects, Layers footer Pixel and Vector buttons (`panels/hr_fx_footer.rs`, `effect_list_menu`: one list alone, no tabs), Effects row + |
 | Search field inside a menu | `menus/search.rs` `menu_search` (`SearchField`) | Help menu, Effects menu |

@@ -25,8 +25,7 @@ with `"destructive": true` edits pixels.
   centre the ghosts line up through. Per flare: lens preset (Zoom, 35mm, 105mm, Anamorphic), tint,
   size, stretch, intensity, angle, and folding groups with an on/off box each: Core, Glow,
   Starburst (FFT diffraction from the aperture), Ghosts (ray-traced from lens data, coatings),
-  Streak, Aperture, Lens Dirt. Light from Image makes the picture's own highlights flare. Every
-  value and the optical centre can be keyframed. Flares follow their layer when it moves, scales
+  Streak, Aperture, Lens Dirt. Light from Image makes the picture's own highlights flare. Flares follow their layer when it moves, scales
   or turns, also on an empty layer. Upstream's single flare is "Classic Lens Flare…" (Classic
   group). (UPSTREAM.md › Lens Flare)
 - **Glow** (Effects › Light; was Smart Glow until 2026-12-17): glow like a 3D renderer's glare on
@@ -49,8 +48,7 @@ with `"destructive": true` edits pixels.
   are near the lens (big and soft). Both take Source Scatter or Bright Areas (Threshold) and gather
   in an area. Colour: Tint mixed with the picture's colour under each mark (Image Color). Selected
   in Layers they show their handles on the image: every leak's centre (select, move) and the
-  selected leak's ring dot (turn and size); the area's centre and rim. Drift moves every disc and speck along its own path:
-  key it for floating dust. Every value can be keyframed. (UPSTREAM.md › Light Leak, Bokeh and Dust)
+  selected leak's ring dot (turn and size); the area's centre and rim. Drift moves every disc and speck along its own path. (UPSTREAM.md › Light Leak, Bokeh and Dust)
 - **Extrude** (Layer Styles, after Stroke): sides behind the layer's own shape, straight back or
   toward a vanishing point; colour from the front, own or gradient; Fade; Global Light or own angle;
   handles on the image (`panels/hr_extrude_ui.rs`). Vector sides on Vector layers: see
@@ -74,9 +72,7 @@ with `"destructive": true` edits pixels.
   **Text Art** (ASCII, Code Rain, Blocks, Custom characters; colours from the picture, one colour
   or green; was Dither's ASCII style, old files convert). **Light**: **Depth Fog** (distance from
   the depth model, or a gradient with near/far handles; colour from the far parts of the picture).
-  Every one has a Preset menu (picking one fills the fields; a change by hand makes it Custom).
-  Film Grain, Glitch, VHS and Text Art have Animate (on) + Animation Speed: in Animation mode they
-  change every frame. (› Camera and retro effects)
+  Every one has a Preset menu (picking one fills the fields; a change by hand makes it Custom). (› Camera and retro effects)
 - **Fractal Noise** (Generate, after Clouds; 2026-12-19): After Effects-style noise filling the
   layer. Fractal Type (Basic, Turbulent Basic/Smooth/Sharp, Dynamic, Dynamic Twist, Max, Rocky,
   Strings, Smeary, Swirly, Cloudy), Noise Type (Block, Linear, Soft Linear, Spline), Invert,
@@ -84,8 +80,7 @@ with `"destructive": true` edits pixels.
   Gradient Map's own gradient editor (presets, stops, Reverse, Dither; black to white). Folding
   groups: Transform (Rotation, Uniform Scaling/Scale or Width/Height, Offset), Sub Settings
   (Influence, Scaling, Rotation, Offset, Center Subscale; closed), Evolution (Evolution, Cycle
-  Evolution + Cycle in revolutions, Seed) and Animate (**off by default**; on: Evolution Speed °
-  per frame, Drift px per frame toward Drift Angle). Clouds is unchanged. (› Fractal Noise)
+  Evolution + Cycle in revolutions, Seed). Clouds is unchanged. (› Fractal Noise)
 - **Flame, Tree, Picture Frame** (Generate) are live: changeable later; a live Flame keeps the path
   it followed. (› Flame, Tree and Picture Frame are live)
 - **Lens Blur with a depth map** (alpha channel or layer mask) stays live and re-renders when the
@@ -99,7 +94,7 @@ with `"destructive": true` edits pixels.
 - **Distort** (2026-12-19): the centred ones and Shear have on-image handles while selected
   (centre + edge dots of the ellipse; Shear's curve points). ZigZag is shown as **Pond Ripple**.
   Ripple is gone from the menu and Search: **Wave** does it (search "Ripple" finds Wave) and has
-  Scale and a Phase to animate. **Displace**'s Source menu picks a layer (read live) or an image
+  Scale and a Phase. **Displace**'s Source menu picks a layer (read live) or an image
   (Browse…, kept in the effect); adding it opens no file picker. **Offset** copies rows (fast).
   The centred ones have **Edges** (Transparent, Repeat Edges, Mirror Edges; a dropdown on his
   word); Polar Coordinates fills its ellipse and defaults to Repeat Edges.
@@ -110,15 +105,14 @@ with `"destructive": true` edits pixels.
 
 ## Why
 
-- Lens Flare (2026-12-07): After Effects-style flares he can place, scale and animate, never
+- Lens Flare (2026-12-07): After Effects-style flares he can place and scale, never
   destructive. Realism picks (starburst, lens ghosts, dirt, light from image) and core/stretch
   (2026-12-09) were his grill choices.
 - Light and retro effects (2026-12-07): picked from Compositor's feature list (MIT; ideas only,
   no code copied). Smart Glow (2026-12-08): "Blender Bloom/Fog Glow on emission look much
   better" than the first version.
 - Every filter must be usable as an effect (2026-12-07); effects behave natively per layer kind.
-- Must keep: old saved params load (new flare slots appended so old
-  keyframes keep meaning; core/stretch default 100 %).
+- Must keep: old saved params load (core/stretch default 100 %).
 
 ## How it works
 
@@ -146,8 +140,7 @@ with `"destructive": true` edits pixels.
   first), its range (10 px default, 1000 px, log slider via `widgets::log_row`), the order of the
   rest; `arrange` is used by `filter_dialog::body`, `fields_for` and `schema_defaults`. Lens's
   folding groups: `LENS_SECTIONS` + `widgets::section_header`. Pin numbers:
-  `dialogs/blur_pins/hr_fields.rs`. Motion's arrow: `hr_fx_handles` `motion_points`. Keyframes
-  follow their type: `hr_blur::move_keys` (keys parked under `__hrBlurKeys` in the type's memory).
+  `dialogs/blur_pins/hr_fields.rs`. Motion's arrow: `hr_fx_handles` `motion_points`.
 - **One Blur.** `cmd/hr_blur.rs`: `TYPES` (key, label, command, group, fixed params), `SET_TYPE`
   (`layer.liveEffects.setBlurType`: stores the old type's settings in the stage's `__hrBlurTypes`,
   brings the new type's back or its defaults, keeps `__hrId`/target; `exact` for the window's
@@ -190,9 +183,6 @@ with `"destructive": true` edits pixels.
   `filter_dialog.rs` `FULL_RESOLUTION_PREVIEW`, `ANGLE_DIAL`. Menu place: `menus/items.rs`
   `PLACE_AFTER` (catalogue submenu), then `menus/hr_effects_layout.rs` `MOVES` (Light, Generate,
   Classic).
-- **Animation.** Flare values are keyable through `HrProp::Fx { stage, slot }` (`doc/hr_anim.rs`
-  `FLARE_FIELDS`, `FLARE_MORE` from `FX_MORE`, `IMAGE_FIELDS` from `FX_IMAGE`, optical centre).
-  New slots are always appended. Owned by [animation](animation.md); used here.
 
 ## Files
 
@@ -202,8 +192,7 @@ with `"destructive": true` edits pixels.
     `src/hr_looks/{sprites,light_leak,bokeh,dust,kit,chroma,vignette,grain,glitch,vhs,text_art,fog}.rs`,
     `src/hr_looks/fractal_noise.rs`.
   - engine: `src/hr_looks_cmds.rs`, `src/hr_light_cmds.rs`, `src/hr_noise_cmds.rs`, `src/cmd/hr_flare_follow.rs`, `src/cmd/hr_live_depth.rs`, `src/cmd/hr_displace_source.rs`, `src/cmd/hr_distort_edges.rs`, `src/cmd/hr_warp_fx.rs`,
-    `src/cmd/hr_fx_centre.rs`, `src/cmd/hr_blur.rs`, `src/cmd/hr_fx_clock.rs` (Animate: frame into
-    `__hrFrame`), `src/cmd/hr_fx_presets.rs` (camera/retro presets), `src/cmd/hr_text_art.rs` (glyph
+    `src/cmd/hr_fx_centre.rs`, `src/cmd/hr_blur.rs`, `src/cmd/hr_fx_presets.rs` (camera/retro presets), `src/cmd/hr_text_art.rs` (glyph
     atlas, Dither ASCII → Text Art).
   - ml: `src/depth.rs` (Depth Anything V2 small).
   - ui-egui: `src/dialogs/hr_flare_pins.rs`, `src/panels/hr_blur_ui.rs`, `src/panels/hr_light_ui.rs`,
@@ -212,24 +201,23 @@ with `"destructive": true` edits pixels.
 - **Hook points in upstream files** (`git grep -n "fork(pixel-effects"`):
   - algo `lib.rs`: module lines, `FilterParams::{HrLook, HrLensFlare}`, `renders_from_nothing`,
     `label`, `halo_ext`, `kernel` arms, `hr_prepared` in `apply_tiled_with_impl`.
-  - doc `hr_anim.rs` (Fx slots, shared with animation), `hr_fill.rs` `FILL_FREE_LIGHTS`.
+  - doc `hr_fill.rs` `FILL_FREE_LIGHTS`.
   - engine `cmd.rs` (mods, `hr_looks_cmds::specs()`), `lib.rs`, `filters_ext.rs` (Lens Flare
     spec/params, `params_for` → looks), `filters.rs` (render_cmds live, depth `fill`, alpha depth),
     `render_cmds.rs` (live `draw`, `__paths`, `apply_to_surface`), `session/execute.rs` (`follow`),
-    `layer_multi_cmds/moves.rs` (`translate`), `hr_anim_cmds.rs` (auto-key effect values),
+    `layer_multi_cmds/moves.rs` (`translate`),
     `smart_cmds/rendering.rs` + `fx_layer_cmds.rs` (depth, tagged with live-effects).
   - ml `lib.rs` (`depth`, `subject_ready`, `depth_ready`); `native.rs` slot 4 "Volumetric Light" (file tagged by ai-selection).
   - ui-egui `dialogs.rs` (mod), `dialogs/blur_pins.rs` (9 early returns to `hr_flare_pins`),
     `dialogs/filter_dialog.rs` (preview, dials, guess note), `hr_ai_guess_note.rs` (own file), `menu_catalog.rs` (Classic Lens Flare label),
-    `menus/items.rs` (`PLACE_AFTER`), `panels/hr_anim.rs` (`set_fx_tags`), `hr_labels.rs` (aliases).
+    `menus/items.rs` (`PLACE_AFTER`), `hr_labels.rs` (aliases).
   - Light Leak, Bokeh and Dust: `hr_looks_cmds::specs` (one line), `filters_ext::params_for` (one
     line), `hr_flare.rs` (`dirt` made `pub(crate)`), ui-egui `panels/hr_fx_handles.rs` (dispatch to
     `hr_light_handles`; `dot`, `bounds`, `to_doc`, `screen` shared), `panels/hr_fx_window.rs`
     (handles while selected), `panels/hr_fx_props.rs` (hint), `filter_dialog::body` (`hidden`,
     `sync`), `hr_trace_ui::sync_preset` (now the shared preset rule).
   - Fractal Noise: `hr_looks/mod.rs` (`Look::FractalNoise` arms), engine `lib.rs` (mod),
-    `hr_looks_cmds::specs` and `filters_ext::params_for` (one line each), `cmd/hr_fx_clock.rs`
-    (stamps the frame only with Animate on), ui-egui `panels.rs` (mod), `filter_dialog::body`
+    `hr_looks_cmds::specs` and `filters_ext::params_for` (one line each), ui-egui `panels.rs` (mod), `filter_dialog::body`
     (`hr_noise_ui::skip`, the `gradient` row), `dialogs.rs` `filter_body` and
     `panels/hr_fx_props.rs` (`provide`/`after`: the gradient library for the editor and its
     Save/Delete/Import), `menus/hr_effects_layout.rs` (Generate), `menus/items.rs`
@@ -247,8 +235,8 @@ with `"destructive": true` edits pixels.
 
 - Needs: [live-effects](live-effects.md) (stages, settings window, `hr_fx_handles`, Fill split),
   [ai-selection](ai-selection.md) (model download, `subject`), [artboards](artboards.md) (points
-  are board fractions), [animation](animation.md) (Fx slots).
-- Used by: [animation](animation.md) (keyed flare values), [vector-effects](vector-effects.md)
+  are board fractions).
+- Used by: [vector-effects](vector-effects.md)
   (pixel effects on Vector layers run through the same stage).
 - Removing this area breaks: saved files with these stages (they would render as unknown filters,
   i.e. untouched pixels).
@@ -261,8 +249,7 @@ with `"destructive": true` edits pixels.
    variants and their match arms, `hr_prepared`, `PLACE_AFTER`/`MOVES` rows, `blur_pins` early
    returns, `filter_dialog` rows, the `hrLensFlare` spec in `filters_ext.rs`, the Classic label in
    `menu_catalog.rs`, `render_cmds` live branch (back to drawing pixels), the depth hooks.
-3. Drop slot 4 from `ml/native.rs` (`SLOTS`, names) and the Fx slot code in `doc/hr_anim.rs`
-   only if animation goes too (else keep it and let unknown stages ignore keys).
+3. Drop slot 4 from `ml/native.rs` (`SLOTS`, names).
 4. Files: stages with these command ids stay in the list but render nothing; bake them first if
    the look must be kept.
 5. Check: `cargo check -p photocraft-algo -p photocraft-doc -p photocraft-engine -p photocraft-ml -p photocraft-ui-egui`;
@@ -328,7 +315,7 @@ with `"destructive": true` edits pixels.
 - 2026-12-15: centred distortions on their layer with a centre handle (`hr_fx_centre`).
 - 2026-12-19: Puppet Warp and Perspective Warp as live Distort effects with Intensity.
 - 2026-12-17: Camera and retro effects: Chromatic Aberration, Vignette, Film Grain (Camera),
-  Glitch, VHS, Text Art (Retro), Depth Fog (Light); presets; Animate per frame; Dither's ASCII
+  Glitch, VHS, Text Art (Retro), Depth Fog (Light); presets; Dither's ASCII
   style became Text Art.
 - 2026-12-15: effect rating fixes: Glow Jitter works; Stroke Overprint hidden; 7 duplicate
   effects (Blur, Blur More, Sharpen, Sharpen More, Sharpen Edges, Despeckle, classic Lens Flare)
@@ -340,8 +327,7 @@ with `"destructive": true` edits pixels.
   Rim/Volumetric keep 8 subject/depth answers matched by thumbnail (`hr_looks/guide.rs`).
 - 2026-12-17: Light Leak, Bokeh and Dust (grill in thread "Add Light Leak and Bokeh/Dust effects").
 - 2026-12-19: Fractal Noise (grill in thread "Add Fractal Noise effect": own effect next to
-  Clouds, nearly all of After Effects' settings, Gradient Map's gradient, Animate off with
-  Evolution Speed + Drift + Cycle).
+  Clouds, nearly all of After Effects' settings, Gradient Map's gradient).
 - 2026-12-19: Light review: Relight keeps flat tones (`shade / flat`); Lighting Effects shown as
   Studio Lights with its light's reach drawn on the image (`panels/hr_studio_lights_outline.rs`).
 - 2026-12-25: glow, Light Leak, Bokeh, Dust and Lens Flare run on the graphics card (UPSTREAM.md ›

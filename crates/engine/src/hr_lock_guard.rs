@@ -18,10 +18,9 @@ use photocraft_doc::{Document, Layer, LayerContent, LayerId};
 /// Commands allowed to change a fully locked layer: they work on the whole document.
 const EXEMPT_PREFIXES: &[&str] =
     &["image.", "file.", "history.", "actions.", "layerComp.", "document.", "view.", "edit.undo", "edit.redo", "edit.purge", "timeline."];
-// fork(locks, animation): moving the playhead plays every layer's animation, locked ones too; a new frame rate
-// retimes all keys (UPSTREAM.md › Animation mode). Convert to Smart Object puts locked layers
+// fork(locks): Convert to Smart Object puts locked layers
 // inside the new Smart Object unchanged, as Photoshop does.
-const EXEMPT: &[&str] = &["layer.flattenImage", "anim.setFps", "layer.smartObjects.convertToSmartObject"];
+const EXEMPT: &[&str] = &["layer.flattenImage", "layer.smartObjects.convertToSmartObject"];
 
 /// Commands that erase to transparency on a layer with Lock Transparent Pixels, as the reference
 /// application's Background Eraser does (#11905; the command keeps the lock on).
@@ -55,19 +54,6 @@ pub fn note_refusal_for(why: &str, layers: Vec<LayerId>) {
 /// The message for a change refused because `name` is locked.
 pub fn locked_message(name: &str) -> String {
     format!("Layer \"{name}\" is locked")
-}
-
-/// Refuses a change to `id` before it starts when the layer (or a group around it) is fully
-/// locked: the toast says so and offers Unlock. Commands that can check up front use this.
-pub(crate) fn refuse_if_locked(cmd: &str, doc: &Document, id: LayerId) -> crate::Result<()> {
-    let l = doc.layer(id).ok_or_else(|| crate::EngineError::BadParams { cmd: cmd.into(), msg: format!("no layer {}", id.0) })?;
-    if doc.effective_locks(id).all {
-        let path = doc.path_of(id).unwrap_or_default();
-        let why = locked_message(&l.name);
-        note_refusal_for(&why, vec![lock_owner(doc, &path)]);
-        return Err(crate::EngineError::Other(why));
-    }
-    Ok(())
 }
 
 /// With locked and unlocked layers selected: drops the locked ones (Lock All, on themselves or a
@@ -251,7 +237,7 @@ fn origin_shift(before: &Document, after: &Document) -> Option<(i32, i32)> {
     Some((i32::try_from(d[0]).ok()?, i32::try_from(d[1]).ok()?))
 }
 
-/// Whether a locked layer still draws the same: everything (its per-frame masks too) but its name, visibility, locks,
+/// Whether a locked layer still draws the same: everything but its name, visibility, locks,
 /// label, place in the stack and cached renders (effects and live filters re-render those when the
 /// layers below change). Pixels compare by their copy-on-write tiles, without reading them.
 fn same(a: &Layer, b: &Layer) -> bool {
@@ -263,7 +249,6 @@ fn same(a: &Layer, b: &Layer) -> bool {
         && a.frame == b.frame
         && a.effects == b.effects
         && a.excluded_channels == b.excluded_channels
-        && a.hr_mask_frames == b.hr_mask_frames
         && a.blend_if == b.blend_if
         && a.advanced == b.advanced
         && xform_same(a, b);

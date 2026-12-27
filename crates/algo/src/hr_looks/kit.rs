@@ -1,6 +1,5 @@
 //! fork(pixel-effects): small shared steps of the camera and retro effects (UPSTREAM.md › Camera and retro
-//! effects): clamped and bilinear reads of the source window, the per-pixel write loop, and the
-//! frame clock that animated effects run on.
+//! effects): clamped and bilinear reads of the source window and the per-pixel write loop.
 
 use photocraft_geom::Rect;
 
@@ -74,19 +73,9 @@ pub(crate) fn each(src: &Image, out: Rect, ctx: &Ctx, mut f: impl FnMut(i32, i32
     data
 }
 
-/// The clock of an animated effect: the frame it is drawn for (`__hrFrame`, set by the timeline)
-/// times its speed (0–100 % of one step per frame), or 0 when it doesn't animate.
-pub fn clock(animate: bool, frame: f32, speed: f32) -> f32 {
-    if !animate || !frame.is_finite() {
-        return 0.0;
-    }
-    frame.clamp(0.0, 1e7) * super::clampf(speed, 0.0, 100.0, 100.0) / 100.0
-}
-
-/// A seed that changes with each whole step of `time`.
-pub(crate) fn seed_at(seed: f32, time: f32) -> u32 {
-    let s = super::clampf(seed, 0.0, 1e6, 1.0) as u32;
-    s.wrapping_add((time.max(0.0).floor() as u32).wrapping_mul(7919))
+/// A seed setting as a whole number.
+pub(crate) fn seed_at(seed: f32) -> u32 {
+    super::clampf(seed, 0.0, 1e6, 1.0) as u32
 }
 
 /// Linear light of an sRGB value, and back.

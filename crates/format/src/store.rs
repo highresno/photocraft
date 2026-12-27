@@ -463,6 +463,7 @@ pub(crate) fn load_measured(src: &dyn ByteSource, opts: &LoadOptions) -> Result<
         contents_id_map: HashMap::new(),
         legacy_linked_contents: HashMap::new(),
         tiles: HashMap::new(),
+        hr_masks: Vec::new(),
     };
     let document = loader.document(&m.document)?;
     Ok((document, fetch.total))

@@ -426,9 +426,6 @@ fn resample_doc_with_styles(doc: &mut Document, cmd: &str, nw: u32, nh: u32, fil
     if let Some(sel) = &doc.selection {
         doc.selection = Some(resize_surface_in_canvas(sel, sx, sy, Resample::Bilinear, canvas));
     }
-    if scale_styles {
-        crate::cmd::hr_anim_map::scale_effect_keys(doc, k); // fork(animation): keyed effect sizes scale too
-    }
     // Vector geometry, guides and marks scale with the pixels; vectors re-render sharp.
     crate::canvas_geom::transform_geometry(doc, &photocraft_geom::Affine { m: [sx, 0.0, 0.0, sy, 0.0, 0.0] });
     doc.size = Size::new(nw, nh);

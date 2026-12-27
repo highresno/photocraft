@@ -27,7 +27,6 @@ Slug: `vector-effects` · Code tag: `fork(vector-effects)` · Last reviewed: 202
 - **Settings** look like the pixel effects' (UPSTREAM.md › Vector Effects test notes): a click
   shows them in Properties, a double-click in the settings window; every number is a slider row
   whose double-click puts the default back, every choice a row with a dim label. Numbers and
-  Lattice Warp points can be keyframed in Animation mode.
 - **Like Blender modifiers** (› More live vector effects; › Vector Effects test notes): the drawn
   shapes keep their own points; the result shapes are never picked, listed, edited, combined or
   painted. A click on a result picks the drawn shape. **Apply** (in an effect's settings) bakes
@@ -131,13 +130,12 @@ On-canvas: Symmetry axis (`hr_vector_fx_ui::draw` / `pointer`) and lattice grid
 - **Hook points in upstream files** (`git grep -n "fork(vector-effects"`):
   - `crates/doc/src/lib.rs` - `VECTOR_STAGE_PREFIX`, `is_vector_stage`, `VECTOR_NATIVE`,
     `is_vector_filter`; `live_active` skips vector-only stacks.
-  - `crates/doc/src/hr_anim.rs` - `FX_VECTOR` / `VECTOR_FIELDS`, `FX_LATTICE`, `Loc` for vector slots.
   - `crates/engine/src/cmd.rs` - module lines.
   - `crates/engine/src/session/execute.rs` - `follow_layer_move`, `refresh`, `not_generated` in `edit_with`.
   - `crates/engine/src/session/documents.rs` - `refresh` on open.
   - `crates/engine/src/cmd/pick_cmds.rs`, `layer_multi_cmds/selection.rs` - a result picks/selects its source.
-  - `crates/engine/src/cmd/hr_pathfinder_cmds.rs`, `hr_shape_builder_cmds.rs`, `hr_vector_tools_cmds.rs`,
-    `hr_anim_cmds.rs` - skip results; animated effects regenerate.
+  - `crates/engine/src/cmd/hr_pathfinder_cmds.rs`, `hr_shape_builder_cmds.rs`, `hr_vector_tools_cmds.rs`
+    - skip results.
   - `crates/io/src/hr_vector_export.rs`, `psd_export/document.rs` - vector stages are already shapes.
   - `crates/ui-egui/src/panels.rs` (modules), `panels/layers.rs` (results not listed),
     `panels/layer_menu_ui.rs` (Apply All / Apply Vector Effects), `canvas/tool_input.rs` (axis
@@ -154,8 +152,7 @@ On-canvas: Symmetry axis (`hr_vector_fx_ui::draw` / `pointer`) and lattice grid
   `panels/hr_layers_finder.rs`; doc `hr_fill.rs` (`keeps_fill`).
 - **Data and settings**: stage commands `vector.fx.*` and their params (saved with the live
   list); params key `__hrVector`; layer XMP `hrphoto:fxOf`, `hrphoto:fxKey`, `hrphoto:fxFill`,
-  legacy `hrphoto:vectorFx` (migrated on open by `hr_vector_fx::migrate`). Animation slots
-  `0x6000+` (`FX_VECTOR`) and `0x6800+` (`FX_LATTICE`). No preferences.
+  legacy `hrphoto:vectorFx` (migrated on open by `hr_vector_fx::migrate`). No preferences.
 - **Shared maps**: `hr_labels.rs` FEATURES rows `vector.fx.*`, `layer.effects.applyAll` /
   `applyVector`; `GLOSSARY.md` rows (Vector effect, result shape, Apply, the effects); `COMPONENTS.md`
   (vector effect settings rows).
@@ -164,7 +161,7 @@ On-canvas: Symmetry axis (`hr_vector_fx_ui::draw` / `pointer`) and lattice grid
 
 - Needs [vector-layers](vector-layers.md) (`hr_vector_layer`, `hr-*` geometry crates),
   [live-effects](live-effects.md) (the Effects list, stage commands, settings window),
-  [masks](masks.md) (effect masks), [animation](animation.md) (keyframe slots).
+  [masks](masks.md) (effect masks).
 - Used by: [vector-tools](vector-tools.md) and [vector-panels](vector-panels.md) (skip results),
   [search-names](search-names.md) (the list), [smart-objects-io](smart-objects-io.md) (export).
   Removing this area breaks: none of those at runtime once their `is_generated` /
@@ -186,7 +183,7 @@ On-canvas: Symmetry axis (`hr_vector_fx_ui::draw` / `pointer`) and lattice grid
 - A new vector effect: its params struct in `hr_vector_fx_more.rs` (`Fx` arm, `parse`,
   `COMMANDS`), its geometry in the matching part (`_paths`, `_lattice`, `_fills`), one `more_spec!` line, one row in `hr_vector_fx_list::VECTOR_EFFECTS`, a
   field table in `hr_vector_fx_more_ui.rs` (numbers through `slider_row_with` with a reset), a
-  FEATURES row with other apps' names, a GLOSSARY row. Animatable numbers go in `VECTOR_FIELDS`.
+  FEATURES row with other apps' names, a GLOSSARY row.
 - Results must stay out of every edit tool: use `is_generated` / `source_of`, never a new marker.
 - A pixel effect that makes sense as vectors: a `native` arm in `hr_vector_native.rs`.
 - Guards: `hr_vector_fx_tests.rs`, `hr_vector_fx_more_tests.rs`, `fx_layer_cmds/hr_everywhere_tests.rs`,

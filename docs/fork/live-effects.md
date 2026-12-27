@@ -196,7 +196,7 @@ open with their effects moved into the list.
 - Used by: [pixel-effects](pixel-effects.md) (every new pixel effect is a stage), [vector-effects](vector-effects.md)
   (vector stages live in the same list; `hr_vector_native`), [smart-objects-io](smart-objects-io.md)
   (PSD export/import, Convert to Smart Object), [layers-panel](layers-panel.md) (rows, folding),
-  [animation](animation.md) (keyframed effect values), [transform](transform.md).
+  [transform](transform.md).
 - Removing this area breaks all of those: effects would fall back to upstream's destructive
   filters and Photoshop-order layer styles.
 
@@ -296,8 +296,7 @@ open with their effects moved into the list.
   1.9 s → 0.14 s, under an Adjustment Layer 3.7 s → 0.19 s (3 MP, test build).
 - 2026-12-15: Scale Effects / Image Size scale live pixel effects' pixel sizes too
   (`scale_live_effects`, `hr_live_draft::Scaler::scale_by`); Lens Blur's depth is part of its
-  stage key (`hr_live_depth::filter_depth_key`); keyframes for every Effect value (see
-  animation.md).
+  stage key (`hr_live_depth::filter_depth_key`).
 - 2026-12-17: an effect's Blending Options apply live while dragging (`hr_fx_blend.rs`), for
   every effect kind; upstream's Smart Filter Blending Options dialog (preview thumbnail with a
   spinner, change only on OK) is no longer opened from the UI.

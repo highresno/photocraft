@@ -13,7 +13,7 @@
 //! A layer that joins another artboard takes its points along: they become fractions of the new
 //! board and stay where they are on the image ([`rehome`]).
 
-use photocraft_doc::{Document, Layer, LayerContent, LayerId, hr_anim};
+use photocraft_doc::{Document, Layer, LayerContent, LayerId, hr_pose};
 use serde_json::{Value, json};
 
 /// Points as fractions of the canvas, by param keys.
@@ -79,7 +79,7 @@ fn inverse(m: &[f64; 9]) -> Option<[f64; 9]> {
 /// Where layer `l` of `doc` has content of its own: a Vector layer without what its effects draw
 /// (Extrude's sides reach further and change with the point).
 fn own_box(doc: &Document, l: &Layer) -> photocraft_geom::Rect {
-    if crate::hr_vector_layer::is_vector_layer(l) { crate::hr_extrude_cmds::front_box(doc, l.id).unwrap_or(photocraft_geom::Rect::EMPTY) } else { hr_anim::content_box(l) }
+    if crate::hr_vector_layer::is_vector_layer(l) { crate::hr_extrude_cmds::front_box(doc, l.id).unwrap_or(photocraft_geom::Rect::EMPTY) } else { hr_pose::content_box(l) }
 }
 
 fn delta((before_doc, before): (&Document, &Layer), (after_doc, after): (&Document, &Layer)) -> Option<Delta> {

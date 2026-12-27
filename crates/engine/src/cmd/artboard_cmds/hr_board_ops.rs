@@ -38,7 +38,6 @@ pub(crate) fn turn(s: &mut Session, label: &str, t: crate::canvas_geom::Turn) ->
 fn turn_in(doc: &mut Document, id: LayerId, t: crate::canvas_geom::Turn) -> Result<()> {
     let r = doc.layer(id).and_then(Layer::artboard).map(|a| a.rect).ok_or_else(|| EngineError::Other("no artboard".into()))?;
     let mut one = super::artboard_document(doc, id)?.ok_or_else(|| EngineError::Other("no artboard".into()))?;
-    one.timeline = None; // the keys follow below, once the board is back
     let poses = stored_poses(doc, id);
     crate::canvas_geom::turn_canvas(&mut one, t);
     let [x0, y0] = put_back(doc, id, r, one)?;
@@ -59,21 +58,21 @@ fn turn_in(doc: &mut Document, id: LayerId, t: crate::canvas_geom::Turn) -> Resu
     Ok(())
 }
 
-/// fork(animation): the remembered poses of the layers on board `id`.
+/// fork(transform): the remembered poses of the layers on board `id`.
 fn stored_poses(doc: &Document, id: LayerId) -> Vec<(LayerId, [f64; 4])> {
-    crate::cmd::hr_anim_map::inside(doc, id).into_iter().filter_map(|i| Some((i, photocraft_doc::hr_anim::stored_pose(doc.layer(i)?)?))).collect()
+    crate::cmd::hr_pose::inside(doc, id).into_iter().filter_map(|i| Some((i, photocraft_doc::hr_pose::stored_pose(doc.layer(i)?)?))).collect()
 }
 
-/// fork(animation): the board's layers turned by `a`: from the `poses` they had, their poses and keys
+/// fork(transform): the board's layers turned by `a`: from the `poses` they had, their poses
 /// follow in one step (the turn itself happened in the board's own document).
 fn follow(doc: &mut Document, id: LayerId, poses: Vec<(LayerId, [f64; 4])>, a: &photocraft_geom::Affine) {
     for (i, p) in poses {
         if let Some(l) = doc.layer_mut(i) {
-            photocraft_doc::hr_anim::set_stored_pose(l, p);
+            photocraft_doc::hr_pose::set_stored_pose(l, p);
         }
     }
-    let ids = crate::cmd::hr_anim_map::inside(doc, id);
-    crate::cmd::hr_anim_map::follow(doc, a, Some(&ids));
+    let ids = crate::cmd::hr_pose::inside(doc, id);
+    crate::cmd::hr_pose::follow(doc, a, Some(&ids));
 }
 
 /// Maps the guides of `board` by the axis-aligned affine `m` (`[a, b, c, d, e, f]`: (x, y) →

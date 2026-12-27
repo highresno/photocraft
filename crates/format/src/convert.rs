@@ -236,7 +236,7 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
         xmp: l.xmp.as_deref().map(str::to_string),
         hr_xform: hr_xform_m(l, sink), // fork(transform): UPSTREAM.md › Non-destructive layer transforms
         hr_shy: l.hr_shy,              // fork(layers-panel): UPSTREAM.md › Shy layers
-        hr_mask_frames: hr_mask_frames_m(l, sink), // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
+        hr_mask_frames: Vec::new(), // fork(smart-objects-io): only read (UPSTREAM.md › No animation)
         hr_variants: l.hr_variants.as_ref().map(|v| crate::manifest::VariantsM { seed: v.seed, images: v.images.iter().map(|i| sink.blob(i)).collect() }), // fork(generative-fill)
     }
 }
@@ -244,25 +244,6 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
 /// fork(transform): a transformed pixel layer's original, when it still matches what the layer shows (the
 /// engine writes edits back after every command; an unmatched one is left out, so the file loads
 /// as the plain pixels it shows).
-/// fork(animation): Mask per Frame cells (UPSTREAM.md › Animation mode).
-fn hr_mask_frames_m(l: &Layer, sink: &mut dyn Sink) -> Vec<crate::manifest::MaskCellM> {
-    l.hr_mask_frames
-        .iter()
-        .map(|c| crate::manifest::MaskCellM {
-            start: c.start,
-            len: c.len,
-            mask: c.mask.as_ref().map(|m| MaskM {
-                surface: surface_m(&m.surface, sink),
-                enabled: m.enabled,
-                linked: m.linked,
-                density: m.density,
-                feather: m.feather,
-                expand: m.expand,
-            }),
-        })
-        .collect()
-}
-
 fn hr_xform_m(l: &Layer, sink: &mut dyn Sink) -> Option<crate::manifest::PixelXformM> {
     let x = l.hr_xform.as_deref()?;
     let LayerContent::Raster(content) = &l.content else { return None };
@@ -397,6 +378,8 @@ pub(crate) struct Loader<'a> {
     /// budget once per distinct tile and hands every reference the same copy-on-write `Arc`
     /// (#3315). Grouped by sample type: in-memory byte order depends on it.
     pub tiles: std::collections::HashMap<SampleType, std::collections::HashMap<Hash, Arc<Tile>>>,
+    /// fork(smart-objects-io): masks of other frames, added to the document's channels.
+    pub hr_masks: Vec<photocraft_doc::AlphaChannel>,
 }
 
 impl Loader<'_> {
@@ -466,24 +449,12 @@ impl Loader<'_> {
         Ok(Some(Box::new(sm)))
     }
 
-    /// fork(animation): Mask per Frame cells, with fresh ids (UPSTREAM.md › Animation mode).
-    fn hr_mask_frames(&mut self, m: &crate::manifest::LayerM) -> Result<Vec<photocraft_doc::hr_mask_frames::HrMaskCell>> {
-        let mut out = Vec::new();
-        for c in m.hr_mask_frames.iter().take(100_000) {
-            let mask = match &c.mask {
-                Some(mm) => Some(LayerMask {
-                    surface: self.surface(&mm.surface)?,
-                    enabled: true,
-                    linked: mm.linked,
-                    density: mm.density,
-                    feather: mm.feather,
-                    expand: mm.expand,
-                }),
-                None => None,
-            };
-            out.push(photocraft_doc::hr_mask_frames::HrMaskCell::new(c.start, c.len, mask));
-        }
-        Ok(out)
+    /// fork(smart-objects-io): the masks a layer had on other frames, kept as channels (UPSTREAM.md ›
+    /// No animation).
+    fn hr_mask_frames(&mut self, m: &crate::manifest::LayerM, shown: Option<&LayerMask>) -> Result<()> {
+        let masks = m.hr_mask_frames.iter().take(100_000).filter_map(|c| c.mask.as_ref()).map(|mm| self.surface(&mm.surface)).collect::<Result<Vec<_>>>()?;
+        self.hr_masks.extend(photocraft_doc::hr_still::mask_channels(&m.name, shown.map(|s| &s.surface), masks));
+        Ok(())
     }
 
     /// fork(generative-fill): a Generative layer's variants.
@@ -575,7 +546,9 @@ impl Loader<'_> {
                 children.push(self.layer(c, depth + 1)?);
             }
         }
-        self.layer_with(m, children)
+        let l = self.layer_with(m, children)?;
+        self.hr_mask_frames(m, l.mask.as_ref())?;
+        Ok(l)
     }
 
     /// One layer, given its already converted group children.
@@ -724,7 +697,6 @@ impl Loader<'_> {
             hr_xform,
             hr_shy: m.hr_shy, // fork(layers-panel): UPSTREAM.md › Shy layers
             hr_variants: self.hr_variants(m)?, // fork(generative-fill)
-            hr_mask_frames: self.hr_mask_frames(m)?, // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
         })
     }
 
@@ -757,6 +729,7 @@ impl Loader<'_> {
         for c in &m.channels {
             channels.push(self.channel(c)?);
         }
+        channels.append(&mut self.hr_masks);
         let quick_mask = m.quick_mask.as_ref().map(|c| self.channel(c)).transpose()?;
         let mut md = Metadata {
             import_conversion: m.metadata.import_conversion.as_ref().map(|report| crate::import_conversion::from_manifest(report, self.fetch)).transpose()?,
@@ -812,11 +785,6 @@ impl Loader<'_> {
                 vd.layer = self.id_map.get(&vd.layer.0).copied().unwrap_or(LayerId(u64::MAX - vd.layer.0.min(u64::MAX / 2)));
             }
         }
-        // fork(animation): keyframe tracks follow their layers too; a dangling one is dropped (UPSTREAM.md › Animation mode).
-        let mut timeline = m.timeline.clone();
-        if let (false, Some(t)) = (self.preserve_ids, timeline.as_mut()) {
-            t.hr_tracks.retain_mut(|tr| self.id_map.get(&tr.layer.0).map(|id| tr.layer = *id).is_some());
-        }
         let id = if self.preserve_ids { DocId(m.id) } else { DocId::fresh() };
         Ok(Document {
             id,
@@ -851,7 +819,7 @@ impl Loader<'_> {
             color_table: m.color_table.clone(),
             duotone: m.duotone.clone(),
             variables,
-            timeline,
+            timeline: m.timeline.clone(),
             file_encoding: m.file_encoding,
             hr_overlays: self.hr_overlays(m)?, // fork(guides-fields-text): UPSTREAM.md › Grid overlays
             hr_selected: m.hr_selected.iter().filter_map(|raw| if self.preserve_ids { Some(LayerId(*raw)) } else { self.id_map.get(raw).copied() }).collect(), // fork(layers-panel)

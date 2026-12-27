@@ -3,10 +3,10 @@
 //! box around its pixels, so painting, filters and point edits leave them alone.
 //!
 //! - Pixel layers read them from their kept original ([`crate::hr_xform`]) and pivot
-//!   (`hr_anim::pivot`, in the original's pixels), the same numbers Animation mode keys.
+//!   (`hr_pose::pivot`, in the original's pixels).
 //! - Shapes, type, smart objects, groups and Vector layers remember them in their XMP
-//!   (`hr_anim::stored_pose` plus `stored_shape` for the height's scale and the size at 100 %),
-//!   as Animation mode does, and move by the difference ([`transform_cmds::transform_by`]).
+//!   (`hr_pose::stored_pose` plus `stored_shape` for the height's scale and the size at 100 %)
+//!   and move by the difference ([`transform_cmds::transform_by`]).
 //!
 //! [`read`] gives the numbers; `layer.hrPlace` sets any of them on the active (or given) layer
 //! in one undo step. A pixel layer without an original gets one on its first change.
@@ -14,7 +14,7 @@
 //! [`transform_cmds::transform_by`]: crate::cmd::transform_cmds::transform_by
 
 use photocraft_algo::transform::{Homography, Interp};
-use photocraft_doc::{Document, Layer, LayerContent, LayerId, hr_anim};
+use photocraft_doc::{Document, Layer, LayerContent, LayerId, hr_pose};
 use photocraft_geom::{Affine, Point};
 use serde_json::{Value, json};
 
@@ -63,7 +63,7 @@ pub fn read(doc: &Document, l: &Layer) -> Option<Placement> {
             Some(o) => {
                 let p = o.parts();
                 let c = [(o.rect[0] + o.rect[2]) / 2.0, (o.rect[1] + o.rect[3]) / 2.0];
-                let piv = hr_anim::pivot(l).unwrap_or(c);
+                let piv = hr_pose::pivot(l).unwrap_or(c);
                 let (x, y) = Homography(o.map).apply(piv[0], piv[1]);
                 Some(Placement {
                     pos: [x, y],
@@ -95,13 +95,13 @@ pub fn read(doc: &Document, l: &Layer) -> Option<Placement> {
 
 /// An object's placement: remembered, or as it is now (smart objects: relative to their source).
 fn object(doc: &Document, l: &Layer) -> Option<Placement> {
-    let b = hr_anim::content_box(l);
+    let b = hr_pose::content_box(l);
     if b.is_empty() {
         return None;
     }
-    let Some(p) = hr_anim::stored_pose(l) else { return Some(fresh(doc, l)) };
+    let Some(p) = hr_pose::stored_pose(l) else { return Some(fresh(doc, l)) };
     let sx = p[2] / 100.0;
-    let sh = hr_anim::stored_shape(l);
+    let sh = hr_pose::stored_shape(l);
     let sy = sh.map_or(sx, |s| s[0] / 100.0);
     let m = matrix([p[0], p[1]], p[3], [sx, sy]);
     // The content's centre in the object's own pixels (the pivot is their origin).
@@ -125,7 +125,7 @@ fn fresh(doc: &Document, l: &Layer) -> Placement {
             has_original: false,
         };
     }
-    let b = hr_anim::content_box(l);
+    let b = hr_pose::content_box(l);
     Placement {
         pos: [f64::from(b.x0 + b.x1) / 2.0, f64::from(b.y0 + b.y1) / 2.0],
         rotation: 0.0,
@@ -162,7 +162,7 @@ pub(crate) fn place(doc: &mut Document, id: LayerId, c: &Change) -> Result<()> {
 
 fn place_pixels(doc: &mut Document, id: LayerId, now: Placement, c: &Change) -> Result<()> {
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-    if !crate::cmd::hr_anim_cmds::ensure_pivot(l) {
+    if !crate::cmd::hr_pose::ensure_pivot(l) {
         return Err(EngineError::Other("the layer is empty".into()));
     }
     crate::hr_xform::reconcile(l);
@@ -170,7 +170,7 @@ fn place_pixels(doc: &mut Document, id: LayerId, now: Placement, c: &Change) -> 
     let r = src.content_bounds();
     let centre = [f64::from(r.x0 + r.x1) / 2.0, f64::from(r.y0 + r.y1) / 2.0];
     let piv = [centre[0] + c.pivot_x.unwrap_or(now.pivot[0]), centre[1] + c.pivot_y.unwrap_or(now.pivot[1])];
-    hr_anim::set_pivot(l, piv);
+    hr_pose::set_pivot(l, piv);
     let o = crate::cmd::hr_orient_cmds::Orientation { rect: [r.x0, r.y0, r.x1, r.y1].map(f64::from), map };
     let parts = o.parts();
     let (px, py) = Homography(map).apply(piv[0], piv[1]);
@@ -217,8 +217,8 @@ fn place_object(doc: &mut Document, id: LayerId, now: Placement, c: &Change) -> 
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
     // Pose first: its setter scales a stored height along with the width, which is set exactly
     // after it.
-    hr_anim::set_stored_pose(l, [pos[0], pos[1], scale[0] * 100.0, rotation]);
-    hr_anim::set_stored_shape(l, [scale[1] * 100.0, now.base[0], now.base[1]]);
+    hr_pose::set_stored_pose(l, [pos[0], pos[1], scale[0] * 100.0, rotation]);
+    hr_pose::set_stored_shape(l, [scale[1] * 100.0, now.base[0], now.base[1]]);
     Ok(())
 }
 

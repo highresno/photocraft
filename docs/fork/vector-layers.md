@@ -141,7 +141,7 @@ hr_vector_layer::` lists them (about 80 uses).
   [vector-effects](vector-effects.md), [live-effects](live-effects.md) (effects on Vector
   layers), [layers-panel](layers-panel.md), [smart-objects-io](smart-objects-io.md) (paste,
   Export Vector, Edit SVG contents), [image-trace](image-trace.md), [artboards](artboards.md),
-  [masks](masks.md), [animation](animation.md).
+  [masks](masks.md).
 - Removing this area breaks every vector feature above. In practice only parts are removable:
   sharp zoom and thumbnails stand alone.
 

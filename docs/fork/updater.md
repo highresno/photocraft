@@ -71,7 +71,7 @@ app it starts; the app's updater is active only when it is set): `src\` (the che
 builds; never edit), `target\` (incremental build cache), `app\current|previous|staged|failed`,
 `photocraft-hr.exe`, `state.json`, `health\<commit>`, `logs\` (`hr.log`, `build-<hash>.log`,
 20 kept), `build_total`, `running.lock`, `swap.lock`, `instance\` (single-instance lock),
-`data\experimental\`, `tools\ffmpeg\` (animation area), `shortcut-renamed-imagine` (marker).
+`data\experimental\`, `shortcut-renamed-imagine` (marker).
 
 **State** `state.json` (`engine::State`, read by the app and launcher; unknown fields kept):
 `installed {channel, commit}`, `previous`, `selected`, `auto_update`, `flagged` (commits that
@@ -87,7 +87,7 @@ launcher, read once by the app), `history` (50 newest installs with their commit
   health marker: a changed `app\current\photocraft-hr.exe` replaces the one in the home; the old
   one is renamed to `photocraft-hr.exe.old`, removed at a later start), `report` (GitHub issue in `highresno/photocraft` through `gh`, once
   per open title), `rename_shortcuts` (old "Photo" / "PhotoCraft (Magnus)" → "Imagine", once),
-  `prune`, and `ensure_ffmpeg` (owned by the animation area, only hosted here).
+  `prune`.
 - `mod.rs`: `Hr`, the runtime (`PhotocraftApp::hr_rt`): timers per channel, health marker after
   4 s, the launcher's event, toasts, the job, restart (`photocraft-hr --swap`, then
   `ViewportCommand::Close` through the app's own unsaved prompt), `close_wait`. Entry points:
@@ -148,8 +148,7 @@ with its own settings folder. `[profile.hr]` in `Cargo.toml`: release without LT
     (*.pcraft)" file type names (also `services/tests.rs`).
   - `apps/photocraft/src/startup_report.rs` - start-failure text.
   - `apps/photocraft/build.rs` - ProductName / FileDescription "Imagine".
-  - Not ours, but nearby: `canvas/start_screen.rs` (Home header, shell area), `crates/engine/src/hr_ffmpeg.rs`
-    and `hr_damage_guard.rs` read `PHOTOCRAFT_HR_HOME` (animation / upstream-fixes areas).
+  - Not ours, but nearby: `canvas/start_screen.rs` (Home header, shell area).
 - **Data and settings**: `state.json` and the update home above; Experimental's settings folder;
   env vars `PHOTOCRAFT_HR_HOME`, `PHOTOCRAFT_HR_STABLE_BRANCH`, `PHOTOCRAFT_HR_EXPERIMENTAL_BRANCH`,
   `PHOTOCRAFT_BUILD_SHA` (build-time commit, read by `build_info::git_sha`). No document fields
@@ -162,8 +161,7 @@ with its own settings folder. `[profile.hr]` in `Cargo.toml`: release without LT
 
 - Uses: `widgets/hr_toast.rs` (locks area), `widgets/buttons.rs`, `widgets::bar::CONTROL_H`,
   `icons::paint`, the save prompt (`app.discard`, menus-prompts area), `has_unsaved_work`.
-- Used by: the animation area (ffmpeg download hosted in `hr_update`), `hr_damage_guard` logs
-  under the update home, the toolbar area (the button is the toolbar's footer).
+- Used by: the toolbar area (the button is the toolbar's footer).
 - Removing this area breaks: Magnus's whole install and update path. Don't, unless he moves to
   another way of installing.
 

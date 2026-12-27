@@ -1,7 +1,6 @@
 //! fork(pixel-effects): Glitch: a broken digital picture. Slices (bands of rows pushed sideways), RGB Split,
 //! Blocks (squares copied from elsewhere with their colours gone wrong) and Jitter (every row
-//! shaking a little). Each part is off at 0. Seed picks another glitch; animated, it changes every
-//! frame.
+//! shaking a little). Each part is off at 0. Seed picks another glitch.
 
 use photocraft_geom::Rect;
 use serde::{Deserialize, Serialize};
@@ -29,12 +28,11 @@ pub struct Settings {
     /// Row shake, 0–100 (up to 20 pixels).
     pub jitter: f32,
     pub seed: f32,
-    pub time: f32,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { slices: 40.0, slice_height: 24.0, shift: 40.0, rgb_split: 6.0, blocks: 20.0, block_size: 32.0, jitter: 0.0, seed: 1.0, time: 0.0 }
+        Settings { slices: 40.0, slice_height: 24.0, shift: 40.0, rgb_split: 6.0, blocks: 20.0, block_size: 32.0, jitter: 0.0, seed: 1.0 }
     }
 }
 
@@ -69,7 +67,7 @@ impl Settings {
 
 pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
     let p = s.p();
-    let seed = seed_at(s.seed, s.time);
+    let seed = seed_at(s.seed);
     let b = ctx.bounds;
     // The sideways move of row `y`: its band's, a finer band's inside it, and the row's shake.
     let row_shift = |y: i32| -> f32 {

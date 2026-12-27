@@ -5,7 +5,7 @@
 //! [`crate::filters::run_filter`] like every filter, so they become live Effects.
 
 use photocraft_algo::FilterParams;
-use photocraft_algo::hr_looks::{Look, chroma, dither, fog, glitch, glow, grain, kit, progressive, rim, scanlines, tonal, vhs, vignette, volumetric};
+use photocraft_algo::hr_looks::{Look, chroma, dither, fog, glitch, glow, grain, progressive, rim, scanlines, tonal, vhs, vignette, volumetric};
 use serde_json::Value;
 
 use crate::commands::CommandSpec;
@@ -28,16 +28,6 @@ pub const FOG: &str = "filter.render.hrDepthFog";
 
 /// Every command id here.
 pub const IDS: [&str; 14] = [PROGRESSIVE, TONAL, DITHER, SCANLINES, RIM, VOLUMETRIC, GLOW, CHROMA, VIGNETTE, GRAIN, GLITCH, VHS, TEXT_ART, FOG];
-
-/// The effects that can move by themselves in Animation mode (their `animate` switch).
-pub const ANIMATED: [&str; 4] = [GRAIN, GLITCH, VHS, TEXT_ART];
-
-/// The animation clock of `p`: its frame (`__hrFrame`, set from the timeline) times its speed.
-fn time(p: &Value) -> f32 {
-    // fork(pixel-effects): no `animate` = off, as the form shows it (Magnus 2026-12-19: Animate starts off).
-    let animate = p.get("animate").and_then(Value::as_bool).unwrap_or(false);
-    kit::clock(animate, f(p, "__hrFrame", 0.0), f(p, "animationSpeed", 100.0))
-}
 
 fn f(p: &Value, k: &str, d: f32) -> f32 {
     p.get(k).and_then(Value::as_f64).map_or(d, |v| v as f32)
@@ -239,7 +229,6 @@ pub(crate) fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
                 shadows: f(p, "shadows", d.shadows),
                 highlights: f(p, "highlights", d.highlights),
                 seed: f(p, "seed", d.seed),
-                time: time(p),
             })
         }
         GLITCH => {
@@ -253,7 +242,6 @@ pub(crate) fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
                 block_size: f(p, "blockSize", d.block_size),
                 jitter: f(p, "jitter", d.jitter),
                 seed: f(p, "seed", d.seed),
-                time: time(p),
             })
         }
         VHS => {
@@ -294,10 +282,9 @@ pub(crate) fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
                 clock: s(p, "clock", "").chars().take(40).collect(),
                 text_size: f(p, "textSize", d.text_size),
                 seed: f(p, "seed", d.seed),
-                time: time(p),
             })
         }
-        TEXT_ART => Look::TextArt(crate::cmd::hr_text_art::settings(p, time(p))),
+        TEXT_ART => Look::TextArt(crate::cmd::hr_text_art::settings(p)),
         FOG => {
             let d = fog::Settings::default();
             Look::DepthFog(fog::Settings {
@@ -397,25 +384,25 @@ pub fn specs() -> Vec<CommandSpec> {
             GRAIN,
             "Film Grain…",
             ["Filter", "Camera"],
-            r##"{"preset":"Default|35mm|16mm|Super 8|Fine Color"="Default","amount":0..100=25,"grainSize":0..100=25,"roughness":0..100=50,"colorGrain":0..100=0,"shadows":0..100=60,"highlights":0..100=30,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (grain strongest in the midtones; shadows/highlights: how much they get. colorGrain 0 = mono. animate: new grain every frame in Animation mode, animationSpeed 100 = every frame)"##
+            r##"{"preset":"Default|35mm|16mm|Super 8|Fine Color"="Default","amount":0..100=25,"grainSize":0..100=25,"roughness":0..100=50,"colorGrain":0..100=0,"shadows":0..100=60,"highlights":0..100=30,"seed":int=1} (grain strongest in the midtones; shadows/highlights: how much they get. colorGrain 0 = mono.)"##
         ),
         cmd!(
             GLITCH,
             "Glitch…",
             ["Filter", "Retro"],
-            r##"{"preset":"Default|Subtle|Heavy|Data Mosh|Scan Error"="Default","slices":0..100=40,"sliceHeight":1..400=24,"shift":0..1000=40,"rgbSplit":0..200=6,"blocks":0..100=20,"blockSize":4..512=32,"jitter":0..100=0,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (each part is off at 0: slices = share of row bands pushed sideways up to shift px; rgbSplit px; blocks = share of broken blocks; jitter shakes every row. seed picks another glitch; animate: a new one every frame in Animation mode)"##
+            r##"{"preset":"Default|Subtle|Heavy|Data Mosh|Scan Error"="Default","slices":0..100=40,"sliceHeight":1..400=24,"shift":0..1000=40,"rgbSplit":0..200=6,"blocks":0..100=20,"blockSize":4..512=32,"jitter":0..100=0,"seed":int=1} (each part is off at 0: slices = share of row bands pushed sideways up to shift px; rgbSplit px; blocks = share of broken blocks; jitter shakes every row. seed picks another glitch)"##
         ),
         cmd!(
             VHS,
             "VHS…",
             ["Filter", "Retro"],
-            r##"{"preset":"Default|Clean|Home Video|Worn|Fast Forward|Paused|Broken"="Default","mode":"play|pause|fastForward"="play","tapeQuality":"SP|LP|EP"="SP","bleed":0..100=40,"colorDelay":0..100=30,"softness":0..100=40,"sharpen":0..100=40,"colorNoise":0..100=20,"fade":0..100=30,"noise":0..100=25,"dropouts":0..100=15,"wobble":0..100=20,"jitter":0..100=10,"interlace":bool=false,"tracking":0..100=40,"bands":0..5=1,"bandHeight":0..100=30,"bandPosition":0..1=0.8,"headSwitching":0..100=50,"switchHeight":0..100=30,"onScreenText":bool=false,"showCounter":bool=true,"showDate":bool=true,"date":text,"clock":text,"textSize":1..100=40,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (old video tape. mode: play, pause (noise bars, one field shown twice) or fastForward (many thin rolling bands). tapeQuality: SP/LP/EP, slower tape = softer and noisier. Signal: bleed = colour blurred sideways, colorDelay = colour lagging right, softness, sharpen = the tape's halo at edges, colorNoise, fade. Tape: noise = grain and snow streaks, dropouts = long white lines, wobble = rows waver, jitter = the frame hops, interlace. Tracking: 0–5 bands of torn rows and snow, the first at bandPosition (0–1 down the picture), the others where seed puts them; animated they roll. headSwitching: the ragged bottom strip, switchHeight its height. onScreenText: status (PLAY/PAUSE/FF) and tape speed top left, counter top right, clock and date bottom left (empty = AM 12:00 and JAN. 01 1996). animate: everything moves every frame in Animation mode)"##
+            r##"{"preset":"Default|Clean|Home Video|Worn|Fast Forward|Paused|Broken"="Default","mode":"play|pause|fastForward"="play","tapeQuality":"SP|LP|EP"="SP","bleed":0..100=40,"colorDelay":0..100=30,"softness":0..100=40,"sharpen":0..100=40,"colorNoise":0..100=20,"fade":0..100=30,"noise":0..100=25,"dropouts":0..100=15,"wobble":0..100=20,"jitter":0..100=10,"interlace":bool=false,"tracking":0..100=40,"bands":0..5=1,"bandHeight":0..100=30,"bandPosition":0..1=0.8,"headSwitching":0..100=50,"switchHeight":0..100=30,"onScreenText":bool=false,"showCounter":bool=true,"showDate":bool=true,"date":text,"clock":text,"textSize":1..100=40,"seed":int=1} (old video tape. mode: play, pause (noise bars, one field shown twice) or fastForward (many thin rolling bands). tapeQuality: SP/LP/EP, slower tape = softer and noisier. Signal: bleed = colour blurred sideways, colorDelay = colour lagging right, softness, sharpen = the tape's halo at edges, colorNoise, fade. Tape: noise = grain and snow streaks, dropouts = long white lines, wobble = rows waver, jitter = the frame hops, interlace. Tracking: 0–5 bands of torn rows and snow, the first at bandPosition (0–1 down the picture), the others where seed puts them. headSwitching: the ragged bottom strip, switchHeight its height. onScreenText: status (PLAY/PAUSE/FF) and tape speed top left, counter top right, clock and date bottom left (empty = AM 12:00 and JAN. 01 1996))"##
         ),
         cmd!(
             TEXT_ART,
             "Text Art…",
             ["Filter", "Retro"],
-            r##"{"preset":"Default|Code Rain|Terminal|Blocks"="Default","type":"ascii|codeRain|blocks|custom"="ascii","characters":text,"cellSize":4..256=12,"colors":"original|oneColor|green"="original","color":color=#ffffff,"background":color=#000000,"brightness":-100..100=0,"contrast":-100..100=0,"invert":bool=false,"trails":0..100=60,"seed":int=1,"animate":bool=false,"animationSpeed":0..100=100} (the picture drawn in characters; cellSize = row height px. ascii: denser characters for brighter cells (the characters typed, when any); codeRain: falling streams of digits and kana (trails: how much the streams decide what shows); blocks: shade blocks; custom: your own characters, sorted by ink)"##
+            r##"{"preset":"Default|Code Rain|Terminal|Blocks"="Default","type":"ascii|codeRain|blocks|custom"="ascii","characters":text,"cellSize":4..256=12,"colors":"original|oneColor|green"="original","color":color=#ffffff,"background":color=#000000,"brightness":-100..100=0,"contrast":-100..100=0,"invert":bool=false,"trails":0..100=60,"seed":int=1} (the picture drawn in characters; cellSize = row height px. ascii: denser characters for brighter cells (the characters typed, when any); codeRain: falling streams of digits and kana (trails: how much the streams decide what shows); blocks: shade blocks; custom: your own characters, sorted by ink)"##
         ),
         cmd!(
             FOG,
@@ -433,15 +420,6 @@ pub fn specs() -> Vec<CommandSpec> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// An effect added from the menu stores no `animate`: it stays still, as its unchecked box
-    /// says; only an explicit true moves it (Magnus 2026-12-19).
-    #[test]
-    fn animate_is_off_unless_switched_on() {
-        assert_eq!(time(&serde_json::json!({"__hrFrame": 12})), 0.0);
-        assert_eq!(time(&serde_json::json!({"__hrFrame": 12, "animate": false})), 0.0);
-        assert!(time(&serde_json::json!({"__hrFrame": 12, "animate": true})) > 0.0);
-    }
 
     #[test]
     fn every_command_builds_its_look_from_empty_and_hostile_params() {

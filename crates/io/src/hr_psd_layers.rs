@@ -98,7 +98,7 @@ fn zip_only(b: &[u8]) -> &[u8] {
 pub(crate) fn restore(doc: &mut Document) -> Vec<String> {
     let mut warnings = Vec::new();
     let mut patterns = Vec::new();
-    restore_in(&mut doc.layers, &mut patterns, &mut warnings, 0);
+    restore_in(&mut doc.layers, &mut doc.channels, &mut patterns, &mut warnings, 0);
     for p in patterns {
         if !doc.patterns.iter().any(|q| q.id == p.id) {
             doc.patterns.push(p);
@@ -107,13 +107,13 @@ pub(crate) fn restore(doc: &mut Document) -> Vec<String> {
     warnings
 }
 
-fn restore_in(layers: &mut [Layer], patterns: &mut Vec<photocraft_doc::Pattern>, warnings: &mut Vec<String>, depth: usize) {
+fn restore_in(layers: &mut [Layer], channels: &mut Vec<photocraft_doc::AlphaChannel>, patterns: &mut Vec<photocraft_doc::Pattern>, warnings: &mut Vec<String>, depth: usize) {
     if depth > 256 {
         return;
     }
     for l in layers.iter_mut() {
         if let Some(ch) = l.children_mut() {
-            restore_in(ch, patterns, warnings, depth + 1);
+            restore_in(ch, channels, patterns, warnings, depth + 1);
         }
         let Some(i) = l.psd_blocks.iter().position(|(k, _)| *k == KEY) else { continue };
         let (_, data) = l.psd_blocks.remove(i);
@@ -148,6 +148,7 @@ fn restore_in(layers: &mut [Layer], patterns: &mut Vec<photocraft_doc::Pattern>,
         back.blend = l.blend;
         back.clipped = l.clipped;
         patterns.append(&mut mini.patterns);
+        channels.append(&mut mini.channels); // masks of other frames (UPSTREAM.md › No animation)
         *l = back;
     }
 }

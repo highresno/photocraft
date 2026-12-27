@@ -4,7 +4,7 @@
 //! (discs with any number of blades, hairs) and how the light is screened over the picture.
 //!
 //! Everything is placed once per run in `prepare` (positions from the seed, so a seed always gives
-//! the same picture, and the drift value moves every mark along its own path for animation); the
+//! the same picture, and the drift value moves every mark along its own path); the
 //! tiles then only draw the marks that reach them.
 
 use std::sync::Arc;
@@ -172,7 +172,7 @@ pub(crate) fn rnd(seed: u32, i: usize, k: u32) -> f32 {
 }
 
 /// `count` spots for marks: scattered over `area`, or picked where the picture is brighter than
-/// `threshold` (0–100), brighter places more often. `drift` (any number; keyed for animation)
+/// `threshold` (0–100), brighter places more often. `drift` (any number)
 /// moves each spot along its own slow path; a scatter over the whole picture wraps round.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn spots(scene: &Scene, b: Rect, seed: u32, count: usize, source: Source, threshold: f32, area: Area, drift: f32) -> Vec<Spot> {

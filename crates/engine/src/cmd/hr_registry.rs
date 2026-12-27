@@ -18,10 +18,6 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
     v.extend(crate::fx_layer_cmds::specs()); // effect layers
     v.extend(super::hr_pathfinder_cmds::specs()); // Pathfinder
     v.extend(super::hr_mask_transfer::specs()); // one mask behaviour everywhere
-    v.extend(super::hr_anim_cmds::specs()); // Animation mode
-    v.extend(super::hr_frames_cmds::specs()); // Animation mode › Frame layers
-    v.extend(super::hr_mask_frames_cmds::specs()); // Animation mode › Mask per Frame
-    v.extend(super::hr_export_cmds::specs()); // Animation mode › video export
     v.extend(super::hr_vector_tools_cmds::specs()); // Illustrator-style vector tools
     v.extend(super::hr_width_cmds::specs()); // Width tool
     v.extend(super::hr_vector_fx::specs()); // live vector effects

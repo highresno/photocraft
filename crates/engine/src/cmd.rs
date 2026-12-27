@@ -115,19 +115,14 @@ pub mod layer_css_cmds;
 pub mod layer_label_cmds; // fork: UPSTREAM.md › Shy layers
 // fork(live-effects): After Effects-style effect layers (UPSTREAM.md › Effect layers).
 pub mod fx_layer_cmds;
-pub mod hr_anim_cmds; // fork(animation): Animation mode
-pub(crate) mod hr_anim_map; // fork(animation): keys follow the document and copies
+pub(crate) mod hr_pose; // fork(transform): the Transform panel's numbers follow the document
 pub mod hr_apply_effects; // fork(vector-effects): Apply All Effects
-pub mod hr_export_cmds; // fork(animation): Animation mode › video export
 pub(crate) mod hr_flare_follow; // fork(pixel-effects): effect points follow their layer
 pub mod hr_blur; // fork(pixel-effects): one Blur effect with a type dropdown
 pub mod hr_auto_tone; // fork(live-effects): Auto Tone/Contrast/Color for the Auto buttons of Levels and Curves
 pub mod hr_fx_centre; // fork(pixel-effects): live distortions centred on their layer
-pub mod hr_fx_clock; // fork(pixel-effects): effects that animate by themselves (UPSTREAM.md › Camera and retro effects)
 pub mod hr_text_art; // fork(pixel-effects): Text Art's glyphs (UPSTREAM.md › Camera and retro effects)
 pub mod hr_fx_presets; // fork(pixel-effects): presets of the camera and retro effects
-pub mod hr_frames_cmds; // fork(animation): Animation mode › Frame layers
-pub mod hr_mask_frames_cmds; // fork(animation): Animation mode › Mask per Frame
 pub mod hr_genfill_cmds; // fork(generative-fill): Generative Fill
 pub(crate) mod hr_genfill_prep; // fork(generative-fill): Generative Fill input (no black frame)
 pub mod hr_live_async; // fork(live-effects): slow live Effects render in the background
@@ -674,7 +669,6 @@ fn build() -> Vec<CommandSpec> {
                     if !in_place {
                         shift = crate::artboard_cmds::place_copy(doc, nid)?;
                     }
-                    crate::cmd::hr_anim_map::copy_tracks(doc, None, id, nid); // fork(animation): the copy moves too
                     *active = Some(nid);
                     Ok(nid)
                 })?;

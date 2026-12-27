@@ -64,12 +64,12 @@ thread_local! {
 }
 
 thread_local! {
-    /// This thread wants its renders finished when the call returns (a video export).
+    /// This thread wants its renders finished when the call returns.
     static INLINE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Run `f` with background renders off for this thread: every Effects stack it refreshes is final
-/// when it returns (fork(animation): exported video frames).
+/// when it returns (a save, the sharp view).
 pub(crate) fn inline<R>(f: impl FnOnce() -> R) -> R {
     let was = INLINE.with(|c| c.replace(true));
     let r = f();

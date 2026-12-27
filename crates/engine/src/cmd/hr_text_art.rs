@@ -32,7 +32,7 @@ fn hex(p: &Value, k: &str, d: [f32; 3]) -> [f32; 3] {
 }
 
 /// Text Art's settings from its params, with the glyph atlas for its characters.
-pub(crate) fn settings(p: &Value, time: f32) -> text_art::Settings {
+pub(crate) fn settings(p: &Value) -> text_art::Settings {
     let d = text_art::Settings::default();
     let kind = match p.get("type").and_then(Value::as_str) {
         Some("codeRain") => Kind::CodeRain,
@@ -66,7 +66,6 @@ pub(crate) fn settings(p: &Value, time: f32) -> text_art::Settings {
         invert: p.get("invert").and_then(Value::as_bool).unwrap_or(false),
         trails: f(p, "trails", d.trails),
         seed: f(p, "seed", d.seed),
-        time,
         atlas: if kind == Kind::Blocks { Atlas::default() } else { atlas(&chars) },
     }
 }
@@ -199,7 +198,7 @@ mod tests {
                 .into_par_iter()
                 .map(|i| {
                     let p = json!({"type": "custom", "characters": format!("aZ#@%{}", i % 3)});
-                    usize::from(settings(&p, 0.0).atlas.0.is_some())
+                    usize::from(settings(&p).atlas.0.is_some())
                 })
                 .sum();
             let _ = tx.send(n);

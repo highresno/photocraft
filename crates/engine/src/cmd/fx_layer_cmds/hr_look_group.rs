@@ -4,7 +4,7 @@
 //! list under it and saved to the Looks library as one. In the stack it is a row of its own
 //! ([`LOOK`], params `{"name": …}`) right above its effects, and each of those carries the Look's
 //! stage id under [`LOOK_OF`]. Everything else about the effects stays as it is (settings, order,
-//! keyframes, vector effects), so every feature that works on an effect works inside a Look.
+//! vector effects), so every feature that works on an effect works inside a Look.
 //!
 //! - [`tidy`] keeps the group whole after any edit: an effect belongs to the Look right above it
 //!   while it carries a mark, so a duplicated or moved Look takes its effects along, and an effect

@@ -3,8 +3,7 @@
 //! Effects on every kind of layer; registered after the other light effects (`hr_looks_cmds`) so
 //! the Effects menu keeps their order.
 //!
-//! Every value is a flat number, choice or colour in the params, so each can be keyframed
-//! (`hr_anim_params`). Light Leak's leaks are placed by hand and each has its own settings: leak
+//! Every value is a flat number, choice or colour in the params. Light Leak's leaks are placed by hand and each has its own settings: leak
 //! `n` (1–16) is every key of [`LEAK_KEYS`] with `n` after it (`x1`, `size1`, `intensity1` …
 //! `prismAngle16`); `leaks` says how many there are. Effects saved before 2026-12-19 have one
 //! `intensity`, `tint` … for all leaks: a leak without its own value takes that one.
@@ -248,7 +247,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!(
             BOKEH,
             "Bokeh…",
-            r##"{"preset":"Night City|Glitter|Soft|Custom"="Night City","seed":u32=0,"source":"scatter|brightAreas"="scatter","threshold":0..100=70,"amount":0..100=35,"size":1..100=50,"sizeVariation":0..100=60,"blades":0..12=8,"angle":-180..180=0,"edge":0..100=40,"softness":0..100=15,"brightness":0..200=60,"tint":color=#ffffff,"imageColor":0..100=80,"centerX":0..1=0.5,"centerY":0..1=0.5,"spread":0..100=100,"drift":-1000..1000=0} (out-of-focus discs of light. blades: the aperture's sides, under 3 = round; edge: the bright rim. source: scatter = at random in the area, brightAreas = where the picture is brighter than threshold. Area: centerX/centerY (fractions of the canvas) and spread (% of half the diagonal; 100 = everywhere). drift moves every disc along its own path: key it to animate)"##
+            r##"{"preset":"Night City|Glitter|Soft|Custom"="Night City","seed":u32=0,"source":"scatter|brightAreas"="scatter","threshold":0..100=70,"amount":0..100=35,"size":1..100=50,"sizeVariation":0..100=60,"blades":0..12=8,"angle":-180..180=0,"edge":0..100=40,"softness":0..100=15,"brightness":0..200=60,"tint":color=#ffffff,"imageColor":0..100=80,"centerX":0..1=0.5,"centerY":0..1=0.5,"spread":0..100=100,"drift":-1000..1000=0} (out-of-focus discs of light. blades: the aperture's sides, under 3 = round; edge: the bright rim. source: scatter = at random in the area, brightAreas = where the picture is brighter than threshold. Area: centerX/centerY (fractions of the canvas) and spread (% of half the diagonal; 100 = everywhere). drift moves every disc along its own path)"##
         ),
         cmd!(
             DUST,

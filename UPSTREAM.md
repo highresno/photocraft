@@ -120,7 +120,7 @@ asks for a round.
   Lock to Image keeps the point still when the layer moves). **Side Color** From Front (the front's
   edge colour, Darken), Color or Gradient; **Fade** makes the back transparent (a long shadow).
   The light follows Global Light or has its own angle; Shading 0 = flat sides. Arrow tip, point and
-  depth are dragged on the image. Every number can be keyframed. Effects above it in the list
+  depth are dragged on the image. Effects above it in the list
   include the depth (Drop Shadow, Stroke); those below get depth themselves.
 - On a Vector layer the sides are real vector shapes, all behind all fronts, sharp at any zoom, when
   the colours are solid, nothing is see-through, there is no Fade and the layer has at most 40
@@ -152,15 +152,6 @@ asks for a round.
 The whole app was tested on 2026-12-24 (report "Testrapport og plan for hele Imagine"); Magnus
 approved fixing all of it. Each line: what changed, why, where, and what to do on a sync.
 
-- **Exported videos move layers that have effects, and onion skin no longer fades your drawings.**
-  Every exported frame kept the effect render of the first frame: each frame now re-renders the
-  Effects of what moved, on the export's own thread (hr_live_async::inline). The onion skin was
-  written into the document and Auto Key turned it into opacity keys: it is now a view only, taken
-  off before every edit (session/execute.rs), save (io checked_stages) and flatten (compose),
-  never keyed, and old files where it was keyed play right again. On sync: keep the
-  hide_onion/show_onion pair around the edit closure and the without_onion lines. Files:
-  `crates/engine/src/cmd/hr_anim_cmds.rs`, `crates/engine/src/cmd/hr_live_async.rs`,
-  `crates/engine/src/session/execute.rs`, `crates/io/src/lib.rs`, `crates/compose/src/render.rs`.
 - **A newly added effect is the one selected in Layers.** The row picked before stayed selected,
   so Delete took the wrong effect. Every way of adding one ends in hr_fx_props::reveal_added.
   Files: `crates/ui-egui/src/panels/hr_fx_props.rs`,
@@ -178,9 +169,8 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/io/src/hr_vector_export.rs`, `crates/engine/src/hr_smart_unpack.rs`,
   `crates/ui-egui/src/hr_vector_export_ui.rs`, `crates/engine/src/cmd/file_cmds/save.rs`,
   `crates/engine/src/cmd/file_cmds.rs`.
-- **Imagine warns before a save that would lose animation or effects.** PSD, TIFF and OpenRaster
-  dropped them silently. One card (hr_save_loss_prompt) asks first and offers Save as Imagine.
-  Files: `crates/io/src/ora.rs`, `crates/doc/src/hr_anim.rs`,
+- **Imagine warns before a save that would lose effects.** OpenRaster dropped them silently. One card (hr_save_loss_prompt) asks first and offers Save as Imagine.
+  Files: `crates/io/src/ora.rs`,
   `crates/engine/src/cmd/file_cmds/paths.rs`, `crates/engine/src/cmd/file_cmds/tests.rs`,
   `crates/ui-egui/src/dialogs/hr_save_loss_prompt.rs`, `crates/ui-egui/src/dialogs.rs`,
   `crates/ui-egui/src/dialogs/hr_card_prompt.rs`, `crates/ui-egui/src/app/files.rs`.
@@ -219,15 +209,6 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/engine/src/cmd/transform_cmds/multi_tests.rs`.
 - **Remove says why when Cloud AI fails.** It switched to Native without a word. Files:
   `crates/algo/src/remove_ai.rs`, `crates/engine/src/cmd/retouch_cmds/remove.rs`.
-- **Image Size, Rotate Canvas and Flip Canvas keep animated layers on their path.** Keys are
-  mapped with the picture (hr_anim_map). Files: `crates/engine/src/cmd/hr_anim_map.rs`,
-  `crates/engine/src/cmd/hr_anim_map`, `crates/engine/src/hr_xform.rs`,
-  `crates/engine/src/canvas_geom.rs`, `crates/engine/src/cmd/mode_cmds.rs`.
-- **Copied layers and new Smart Objects keep their animation.** Ctrl+J dropped the keys and
-  Convert to Smart Object froze the movement. Files: `crates/engine/src/cmd.rs`,
-  `crates/engine/src/cmd/artboard_cmds.rs`, `crates/engine/src/cmd/layer_multi_cmds/moves.rs`,
-  `crates/engine/src/cmd/layer_multi_cmds/structure.rs`, `crates/engine/src/cmd/edit_cmds.rs`,
-  `crates/engine/src/cmd/layer_copy_cmds.rs`, `crates/engine/src/cmd/smart_cmds/placing.rs`.
 - **Every panel in the Window menu opens right away.** Align, Artboards, Image Trace, Pathfinder,
   Stroke and Transform did nothing until a panel had been moved. Properties also grows with a tall
   window now. Files: `crates/ui-egui/src/panels/panel_docking.rs`,
@@ -279,11 +260,6 @@ approved fixing all of it. Each line: what changed, why, where, and what to do o
   `crates/io/src/lib.rs`.
 - **Imagine opens JPEG XL files.** They could be saved but not opened. Files: `crates/codecs`,
   `apps/photocraft/src/services.rs`.
-- **Ctrl+C and Ctrl+V copy keyframes in the timeline.** Keys could not be copied. Opening the
-  timeline no longer marks the file as changed. Files: `crates/engine/src/cmd/hr_anim_cmds.rs`,
-  `crates/engine/src/cmd/timeline_cmds.rs`, `crates/ui-egui/src/panels/hr_anim.rs`,
-  `crates/engine/src/doc_state.rs`, `crates/engine/src/session`,
-  `crates/engine/src/hr_doc_state_tests.rs`, `crates/engine/src/lib.rs`.
 - **The selected layers are remembered in the file.** A reopened or recovered file starts with the
   layers that were selected when it was saved. Files: `crates/doc/src/lib.rs`, `crates/format`,
   `crates/engine/src/cmd/layer_multi_cmds/damage.rs`, `crates/ui-egui/src/prefs/prefs_ui/save.rs`,
@@ -611,7 +587,7 @@ the same commit. Format:
   handles whenever selected (centre, edge dots for the ellipse's size; Shear's curve points: drag,
   press the curve to add, double-click to remove). ZigZag is shown as "Pond Ripple" (alias ZigZag)
   and fills its ellipse. Ripple left the menu and Search: Wave does it, and search "Ripple" finds
-  Wave; Wave gained Horizontal/Vertical Scale, Phase (keyframe it to move the waves) and
+  Wave; Wave gained Horizontal/Vertical Scale, Phase (moves the waves) and
   Transparent edges, and re-renders only around an edit unless it wraps. Displace no longer opens
   the file picker: Properties shows a Source menu (None, the document's layers, Browse…). A layer
   source is read live at every render (painting it re-renders the Displace; a hidden layer works);
@@ -643,8 +619,7 @@ the same commit. Format:
 ### Puppet and Perspective Warp effects (since 2026-12-19)
 - What: Puppet Warp and Perspective Warp are live effects in Effects › Pixel › Distort and left
   the Edit menu and Search (no old names kept). Each has Intensity (0–100, default 100): toward 0
-  every pin or plane corner slides back to where it started; 0 is the original picture; it can be
-  keyframed like every effect number. While the effect is selected in Layers its points are on
+  every pin or plane corner slides back to where it started; 0 is the original picture. While the effect is selected in Layers its points are on
   the image with the shared point rule: Puppet pins on the layer's mesh (click the mesh away from a
   pin to add one, drag to bend, Delete/Backspace or Alt-click removes; Mode, Density, Expansion,
   Show Mesh in Properties); Perspective Warp starts with one plane over the layer's pixels and has
@@ -721,10 +696,6 @@ the same commit. Format:
   `layer_row_ui/tests`); algo `relight.rs` (shading).
 - On sync: upstream changes to `relight.rs`'s shading: keep `shade / flat`; to the Layers footer:
   keep the `hr_fx_footer::buttons` call.
-- Animate starts off (Magnus 2026-12-19): Film Grain, Glitch, VHS and Text Art add with Animate
-  unchecked (engine `hr_looks_cmds.rs` spec defaults). A stage without the key is off too
-  (`hr_looks_cmds::time`, `hr_fx_clock`, `hr_film_ui::hidden`), as its checkbox shows it: effects
-  added from the menu store no `animate` and used to animate behind an unchecked box.
 - Colour wells on an effect's Properties page open the shared Color Picker (Magnus 2026-12-19,
   Vignette's Color did nothing): `color_picker_ui::follow_inline` does for a form outside a dialog
   what the dialog loop does for `request_field`; called in `panels/hr_fx_props.rs` after
@@ -884,34 +855,6 @@ the same commit. Format:
   push in it. If `FilterParams::halo` or `effects::margin` change meaning, the reach used here
   follows them. If upstream makes the CPU effect maps local by itself, drop `hr_with_local_effects`.
 
-### Timeline layer list: no artboards, folding, Mask per Frame (since 2026-12-10)
-- Area: [docs/fork/animation.md](docs/fork/animation.md)
-- What: the Animation timeline's layer list has no artboard rows (their layers sit at the top
-  level). Groups, Vector layers and anything with layers inside fold with a caret, using the same
-  open/closed state as the Layers panel (Alt-click: all groups). A layer with a layer mask shows
-  its mask thumbnail on its row (click paints on the mask; click the name to go back to the
-  layer) and a mask button beside the Draw per Frame film strip: Mask per Frame. On, the mask is
-  drawn per frame on any layer kind (pixel, Vector, type, Smart Object, adjustment, group); a
-  "Layer Mask" line under the row shows the masks as blocks that move, stretch, copy (Alt-drag)
-  and delete like drawings. With Auto Key on, painting the mask on a frame gives that frame its
-  own mask (a copy of the one before); with it off, the mask you see is edited. Layers drawn per
-  frame already keep a mask per drawing, so their button shows on. Saved in `.pcraft`
-  (`hrMaskFrames`); PSD keeps only the mask at the playhead.
-- Why: Magnus 2026-12-10 (screenshots of the timeline): "fjerne artboard fra timeline layers",
-  layers collapsible like in Layers, show the mask beside layers that have one, and a mask button
-  next to the draw button so you can draw on the mask, on every layer with a mask.
-- Files: `crates/doc/src/hr_mask_frames.rs` (new: cells, apply, store), field
-  `Layer::hr_mask_frames` (`// fork:` in `doc/src/lib.rs` struct, `new`, `reassign_ids`),
-  hooks in `doc/src/hr_anim.rs` (`apply_with`, `store_frame_masks`, `same_mask` pub(crate)),
-  `format` `manifest.rs` (`MaskCellM`) + `convert.rs`, `engine/src/cmd/hr_mask_frames_cmds.rs`
-  (new: `anim.maskPerFrame`, `anim.maskDrawing`, mask cells in `anim.setCells/copyCells/
-  deleteCells` via `hr_frames_cmds.rs`), `layer_multi_cmds/damage.rs` (field ignored),
-  `ui-egui/src/panels/hr_anim/rows.rs` (new: rows, artboards skipped, folding, mask controls),
-  `panels/hr_anim.rs` (lines, mask line, caret, `frame_press`), `hr_mask_kit.rs`
-  (`set_layer_mask_target`, shared with `layers.rs`), `hr_labels.rs`, `hr_search.rs`.
-- On sync: a new `Layer` field upstream needs `hr_mask_frames` kept in every literal and in the
-  format manifest. If upstream adds its own mask animation, map ours onto it.
-
 ### Copy and paste paths as vector shapes (since 2026-12-09)
 - Area: [docs/fork/vector-tools.md](docs/fork/vector-tools.md) (main); clipboard side also [docs/fork/smart-objects-io.md](docs/fork/smart-objects-io.md)
 - What: with a path tool (Pen, Path Selection, Direct Selection) and a path selected (anchors or
@@ -1032,7 +975,7 @@ the same commit. Format:
   Selection has no key and stays in the toolbar flyout, since Move covers its job.
 - Why: Magnus 2026-12-09: after using the Artboard tool, V gave Artboard instead of Move. He wants
   one global key system that always means the same tool, no Illustrator letters for now (he says
-  when something must change), one set for Pixel, Vector and Animation.
+  when something must change), one set for Pixel and Vector.
 - Files: `crates/ui-egui/src/input/shortcuts.rs` (`select_tool_by_key`), `state/tool.rs`
   (`Tool::key`, Artboard and Path Selection `\0`), engine `shell_commands.rs` (`TOOLS` artboard
   and pathSelection `None`); tests
@@ -1051,22 +994,21 @@ the same commit. Format:
 - What: Search (Ctrl+Space) lists every command the fork adds, not only menu items: the 15
   vector effects (Roughen, Symmetry, Offset Path…, under "Effects › Vector Effects"), Generative
   Fill (opens its dialog), Apply All Effects / Apply Vector Effects, Shy Layer, Paint Inside,
-  Join and Cut Path at Selected Anchor Points, New Drawing Layer, Draw per Frame and Export Video
-  (the Export video menu's last choices). The engine registers all fork commands from one list,
+  Join and Cut Path at Selected Anchor Points. The engine registers all fork commands from one list,
   `cmd/hr_registry.rs` (`specs`, `ids`); Search adds every id there that no menu has, unless
   `hr_search::INTERNAL` names it (steps a tool, panel or drag runs with its own params, each with
   its reason). A row's path comes from `hr_search::PLACES` by id prefix. Rows that can't run now
   are greyed and say why in place of the path (the engine's reason; "Works on Vector layers" for
-  vector effects). The Pixel / Vector / Animation switch is now three shell commands
-  (`view.hrPixelMode`, `view.hrVectorMode`, `view.hrAnimationMode`, no menu place, ticked while
+  vector effects). The Pixel / Vector switch is two shell commands
+  (`view.hrPixelMode`, `view.hrVectorMode`, no menu place, ticked while
   current), so Search and Keyboard Shortcuts reach it. Aliases for all of them in `FEATURES`.
   Standing rule in `FORK.md`; tests in `hr_search.rs` fail when a new fork command has no place.
 - Why: Magnus found Roughen and other features missing from Search; everything he can use must be
   findable there, also what we build later, without anyone remembering to add it.
 - Files: engine `cmd/hr_registry.rs` (new; the fork's `v.extend` lines moved there from `cmd.rs`,
-  which now calls it once), `shell_commands.rs` (three mode commands). `ui-egui`: `hr_search.rs`
+  which now calls it once), `shell_commands.rs` (the mode commands). `ui-egui`: `hr_search.rs`
   (new), `dialogs/hr_palette.rs` (`entries` adds the extras, `Entry::hint`), `menus/invoke.rs`,
-  `menus/state.rs` (enabled, checked), `panels/hr_anim.rs` (`Mode::command`, `export_video`),
+  `menus/state.rs` (enabled, checked), `panels/hr_mode_switch.rs` (`Mode::command`),
   `hr_labels.rs` (aliases), `lib.rs`. `FORK.md`, `COMPONENTS.md`, `GLOSSARY.md`.
 - On sync: a new upstream command with a menu is found as before. If upstream registers commands
   in `cmd.rs` near our `hr_registry` line, keep the one line. A new fork command module goes in
@@ -1205,7 +1147,7 @@ the same commit. Format:
 - Flat outputs are the active board (`hr_canvas::flat_board`, behind `hr_model::flat_view`):
   Save As/Export As PNG, JPG, TIFF…, the Export dialog, Quick Export (`web_cmds/quick.rs`), Save
   for Web (`save_web.rs`), Print (`print_cmds.rs` `print_image`, `layout`), Render Video
-  (`video_cmds.rs`) and the video export (`hr_export_cmds.rs`). Copy Merged with no selection
+  (`video_cmds.rs`). Copy Merged with no selection
   copies the board (`edit_cmds.rs` `copy`). Code that only gets a `Document` finds its active
   layer through `hr_canvas::noted_active`, recorded at the start of every command
   (`note_active` in `jobs.rs` `dispatch`). Export › Artboards to Files still writes every board.
@@ -1623,16 +1565,15 @@ the same commit. Format:
   duplicates merged at the same time: one "is this vector?" test
   (`photocraft_engine::hr_vector_layer::is_vector_kind`, was repeated in 6 places), one hex
   formatter (`color_picker_ui::hex` in the Swatch Picker), one icon button and hint for the Stroke,
-  Align and Merge Shapes panels (Stroke's buttons grew from 26 to 28 pt to match), the timeline's
-  record red from its one constant.
+  Align and Merge Shapes panels (Stroke's buttons grew from 26 to 28 pt to match).
 - Why: Magnus renames things in the UI often and wants the app consistent, with one place per
   concept so a change is made once.
 - Files: `GLOSSARY.md`, `COMPONENTS.md`, `FORK.md` (new section), `crates/ui-egui/src/hr_labels.rs`
   (renamed from `hr_vector_names.rs`), `lib.rs`, `i18n.rs`, `menus.rs` (`top_title` delegates),
   `menus/items.rs`, `panels/hr_vector_panels.rs`, `panels/hr_stroke_panel.rs`,
-  `dialogs/hr_swatch_pick.rs`, `panels/hr_anim.rs`, `crates/engine/src/hr_vector_layer.rs` and
-  its callers. Fixed-meaning colours (timeline animation states, layer kind colours) live in
-  `crates/ui-egui/src/hr_tokens.rs`, used by `panels/hr_anim.rs` and `panels/hr_layers_finder.rs`.
+  `dialogs/hr_swatch_pick.rs`, `crates/engine/src/hr_vector_layer.rs` and
+  its callers. Fixed-meaning colours (layer kind colours) live in
+  `crates/ui-egui/src/hr_tokens.rs`, used by `panels/hr_layers_finder.rs`.
 - Effects names (later the same day): the menu catalogue (`menu_catalog.rs`), the layer menu
   (`panels/layer_menu_ui.rs`) and the canvas menus keep upstream's text again ("Layer Style",
   "Copy Layer Style", "Rasterize Layer Style", "Disable Smart Filters"…); `hr_labels` shows them as
@@ -1869,19 +1810,15 @@ the same commit. Format:
   line up through. Per flare: lens preset (Zoom, 35mm Prime, 105mm Prime, Anamorphic with a blue
   streak), tint, size, intensity, angle, glow, rays, ghosts, streak, halo, chromatic aberration,
   softness. Works on empty layers (the light becomes the layer's pixels) and Adjustment Layers.
-  Every flare value and the optical centre can be keyframed in Animation mode (K over a value,
-  Auto Key, or a key on an existing track when the value changes). Upstream's Photoshop-matched
+  Upstream's Photoshop-matched
   single flare stays as "Classic Lens Flare…". In the live effect's window a render landing
   mid-drag no longer resets the form (`panels/hr_fx_props.rs` keeps the fields while the pointer
   is down, and keeps `__selected` on a re-read); this also helps Blur Gallery pins.
-- Why: Magnus wants After Effects-style flares he can place, scale and animate, without
+- Why: Magnus wants After Effects-style flares he can place and scale, without
   destructive filters.
 - Files: `crates/algo/src/hr_flare.rs` (renderer, presets; `FilterParams::HrLensFlare`),
   `crates/engine/src/filters_ext.rs` (`filter.render.hrLensFlare`), `crates/ui-egui/src/dialogs/hr_flare_pins.rs`
   (canvas handles + settings, reached through `// fork:` early returns in `dialogs/blur_pins.rs`),
-  `crates/doc/src/hr_anim.rs` (`HrProp::Fx { stage, slot }`, `fx_value`, `fx_slots`,
-  `fx_layers_due`; `HrProp::id()`/`label()` now return `String`), `crates/engine/src/cmd/hr_anim_cmds.rs`
-  (`refresh_fx`, auto-key of effect values), `panels/hr_anim.rs` (`set_fx_tags`, `fx_tag`),
   `panels/hr_fx_props.rs`, `dialogs/layer_style.rs` (`LIVE_FILTERS`), `menus/items.rs`
   (`PLACE_AFTER`), `menu_catalog.rs` (classic row renamed).
 - On sync: if upstream changes `blur_pins.rs`, keep the early returns to `hr_flare_pins`. If it
@@ -1906,9 +1843,7 @@ the same commit. Format:
     (`hr_flare/dirt.rs`: amount, type Dust/Smudges/Scratches/Mixed, scale, spread, variation), and
     Light from Image (`hr_flare/image.rs`: the image's highlights make bloom, mirrored ghosts and a
     streak; flat stage keys `fromImage`, `imageThreshold`…`imageSoftness`, `imageLens`,
-    `imageCoating`). Settings in folding sections of the flare panel; new numeric values keyable
-    (`hr_anim.rs` `FLARE_MORE` slots from `FX_MORE` = 0x8000, `IMAGE_FIELDS` from `FX_IMAGE`
-    = 0xFFE0, so older keyed slots keep their meaning).
+    `imageCoating`). Settings in folding sections of the flare panel.
 - 2026-12-09 (Magnus, via grill cards):
   - Core section: the hot round centre is its own group (`HrFlarePart::Core`) with on/off, Core
     Brightness (0–300 %) and Core Size (10–400 %); off leaves only streak/glow/etc. Before, the
@@ -3715,8 +3650,6 @@ the same commit. Format:
 - On sync: a new `Layer` field upstream adds sits next to ours (literal in `Layer::new`, destructure
   in `damage.rs`, format convert). If upstream changes `apply_transform`'s pixel branch or how
   Image Size/turns call `transform_layer_geometry`, re-hook `hr_xform::transform` / `geometry`.
-- Animation mode can key position/scale/rotation through `edit.transform` (`matrix`), which keeps
-  the original; `hr_xform::original(layer)` gives the source and map.
 
 ### Sharp type and shapes when zoomed in (since 2026-12-05)
 - Area: [docs/fork/vector-layers.md](docs/fork/vector-layers.md)
@@ -5322,9 +5255,7 @@ the same commit. Format:
   and Perspective Warp as smart filters work on it as upstream intends (`moved`). On sync: keep both.
 - 2026-12-12 review: toasts shown at once stack instead of covering each other
   (`widgets/hr_toast.rs`); the locked toast stays while the pointer is on it and always names the
-  layer ("Layer "X" is locked", also for upstream's alerts); locked keyframes and drawings in the
-  timeline show the same toast with Unlock (`hr_lock_toast::refuse`, `panels/hr_anim.rs`) instead
-  of a status-bar line; the guard also compares a locked layer's per-frame masks.
+  layer ("Layer "X" is locked", also for upstream's alerts).
 - 2026-12-12 (Magnus approved the review: "Fiks opp alt"): locked layers are refused at the press,
   not rolled back after. `crates/ui-egui/src/hr_lock_press.rs` (new) holds one rule,
   `locked_target`, for: painting tools on Lock All or Lock Image Pixels (not the locked Background
@@ -5706,12 +5637,9 @@ the same commit. Format:
   Noise Type (Block, Linear, Soft Linear, Spline), Invert, Contrast, Brightness, Overflow,
   Complexity; Transform (Rotation, Scale or Width/Height, Offset); Sub Settings (Influence,
   Scaling, Rotation, Offset, Center Subscale); Evolution with Cycle Evolution and Seed; colours
-  with Gradient Map's gradient editor (reused, not copied). Animate is off by default; on, in
-  Animation mode Evolution turns Evolution Speed degrees a frame and the noise drifts Drift px a
-  frame toward Drift Angle (Cycle Evolution makes it loop). Every number can be keyframed.
+  with Gradient Map's gradient editor (reused, not copied).
 - Why: Magnus found Clouds too simple and wanted After Effects' Fractal Noise (grill 2026-12-19:
-  own effect in Generate; nearly all AE settings; colours like Gradient Map; Animate off,
-  Evolution + Drift + Cycle).
+  own effect in Generate; nearly all AE settings; colours like Gradient Map).
 - Files: `crates/algo/src/hr_looks/fractal_noise.rs` (new; `Look::FractalNoise` in
   `hr_looks/mod.rs`), `crates/engine/src/hr_noise_cmds.rs` (new: command, params; one line in
   `hr_looks_cmds::specs`, `filters_ext::params_for`, `lib.rs`), `engine/src/cmd/hr_fx_clock.rs`
@@ -5732,7 +5660,7 @@ the same commit. Format:
   **Dust**: specks, hairs and Depth (specks near the lens, big and soft). Bokeh and Dust come
   from a Scatter over an area or from the picture's Bright Areas. All three: presets, Tint mixed
   with the picture's colour, on-image handles while the effect is selected (leak centre + ring
-  dot to turn/size; area centre + rim), Drift for floating animation, every value keyframable.
+  dot to turn/size; area centre + rim), Drift.
 - Why: Magnus asked for a light leak like his prism reference photo and bokeh/dust like his
   overlay references (grill 2026-12-17: three effects, pins on canvas, prism section, octagon +
   blades, scatter AND bright areas, colour from image + tint, drift, Light group, Blob + Edge,
@@ -5761,18 +5689,16 @@ the same commit. Format:
   leak's settings: Preset, Type, Size, Angle, Intensity, Softness, Tint, Image Color, Prism
   (Strength, Width, Angle). Up to 16 leaks (`MAX_LEAKS`). The Leaks slider and Seed/Random are
   gone from the form (`leaks` and `seed` stay in the params). Params: leak `n`'s keys are
-  `hr_light_cmds::LEAK_KEYS` + `n` (`intensity3`, `tint3` …), flat so every value keys through
-  `hr_anim_params` (its cap raised to 256 values). Effects saved before keep their look: a leak
+  `hr_light_cmds::LEAK_KEYS` + `n` (`intensity3`, `tint3` …), flat. Effects saved before keep their look: a leak
   without its own value takes the old shared `intensity`, `tint` … (engine `leaks`), and the form
   moves those into every leak (`hr_light_ui::sync`). A preset fills the selected leak
   (`hr_fx_presets::sync_item`). GPU: each leak's look is in its own four record rows
   (`hr_light_fx.rs` `leak_rows`, `leak_light` in the shader). Files: the Light Leak files above,
   `crates/algo/src/hr_looks/gpu_jobs.rs`, `crates/gpu/src/hr_light_fx.{rs,wgsl}`,
-  `crates/gpu/tests/it/hr_light_fx.rs`, `crates/doc/src/hr_anim_params.rs` (`MAX_VALUES`),
+  `crates/gpu/tests/it/hr_light_fx.rs`,
   ui `panels/hr_fx_presets.rs` (`sync_item`), `dialogs/hr_lights.rs` (`chips`),
   `dialogs/filter_dialog.rs` (chips call, label without the number), `panels/hr_fx_window.rs`
-  (Delete). Weak spot: removing a leak moves the later leaks' keys down one, so keyframes on a
-  later leak's values then belong to the leak before it.
+  (Delete).
 
 ### Flame, Tree and Picture Frame are live (since 2026-12-07)
 - Area: [docs/fork/pixel-effects.md](docs/fork/pixel-effects.md)
@@ -5799,8 +5725,7 @@ the same commit. Format:
   search over names and the effects inside, folder chips, favourites, drag to order; hovering a
   card shows it on the canvas, a click inserts a copy (one History step, Undo toast); right-click
   Insert, Favourite, Move to, Show in Explorer, Delete; footer saves the selected Look. Files:
-  `Documents\Imagine\Looks\<folder>\<name>.look` (JSON: the effects' values without
-  keyframes, plus a small picture), `library.json` for favourites and order; shared by Stable and
+  `Documents\Imagine\Looks\<folder>\<name>.look` (JSON: the effects' values, plus a small picture), `library.json` for favourites and order; shared by Stable and
   Experimental, untouched by updates. No built-in Looks.
 - Why: Magnus 2026-12-17 (plan + grill, 12 decisions, prototype approved: "ser veldig riktig ut,
   vi kjører på"): presets of several effects that survive updates, one look across the app.
@@ -5866,9 +5791,7 @@ the same commit. Format:
   angle is one dial −180°…180° (Motion, Lens rotation, the pins). Lens folds into Iris,
   Highlights, Noise, Depth. Field, Iris, Spin and Tilt-Shift show the selected pin's numbers
   (Blur, Angle, Width/Height, Roundness, Feather; Focus, Transition) beside its handles. Motion
-  gets an arrow on the image (direction = angle, length = Blur). Keyframes follow their type: a
-  switch parks the effect's keys in the type's memory (`__hrBlurKeys`) and brings back the new
-  type's. Only what the form shows changed: param keys stay, so files, PSD and actions read them.
+  gets an arrow on the image (direction = angle, length = Blur). Only what the form shows changed: param keys stay, so files, PSD and actions read them.
   Files: `panels/hr_blur_ui.rs` (`FORMS`, `arrange`, `label`, `log`, `dial`, `section`),
   `dialogs/filter_dialog.rs` (body, `fields_for`, `schema_defaults` use `arrange`),
   `dialogs/blur_pins/hr_fields.rs` (own), `widgets/hr_log_row.rs` (own), `widgets/hr_section.rs`
@@ -5902,30 +5825,24 @@ the same commit. Format:
   Jitter, Seed), VHS (colour bleed, softness, tape noise, tracking band, wobble, fade), Text Art
   (ASCII, Code Rain, Blocks, Custom characters drawn from a real monospace font; colours from the
   picture, one colour or green). **Light**: Depth Fog (depth model or a gradient with near/far
-  handles; colour from the far parts of the picture). Each has a Preset menu. Film Grain, Glitch,
-  VHS and Text Art have Animate (off, Magnus 2026-12-19) + Animation Speed: in Animation mode they change every frame.
-  Every number can be keyframed. Dither lost its ASCII style: old files open it as Text Art.
+  handles; colour from the far parts of the picture). Each has a Preset menu. Dither lost its ASCII style: old files open it as Text Art.
   Search finds them by other apps' names (RGB Split, Datamosh, VCR, ASCII, Matrix, Mist…);
   "VHS" left Scanlines' aliases.
 - Why: Magnus 2026-12-17 (/grill-me, thread "Add Film Grain, Vignette, Glitch and more"): the
   first pack from the missing-effects research plus Glitch, VHS and an ASCII/"Matrix" look; three
   separate effects, both CA types, new grain replaces the gallery one in the menu, ellipse
   handles for Vignette, AI depth with gradient fallback, the four Text Art sets, named Text Art,
-  Camera/Retro/Light placement, Animate + Speed, 3–4 presets each.
+  Camera/Retro/Light placement, 3–4 presets each.
 - How: ordinary `hr_looks` kernels (`FilterParams::HrLook`), so they are live, work on pixel
   layers, Vector layers and shapes, as Adjustment Layers and destructively. Text Art's glyph atlas
   is rendered by the engine (`cmd/hr_text_art.rs`, type engine, cached; built on its own one-thread
   pool with the cache unlocked, so a parallel effect render can't lock itself while the type engine
   rasterizes, Magnus 2026-12-19: froze on Preset › Default) and carried in the params
-  like a guide; without fonts it falls back to our 5 × 7 bitmaps. Animate: `cmd/hr_fx_clock.rs`
-  writes the timeline frame into each animating stage (`__hrFrame`) inside
-  `hr_anim_cmds::apply`, and those layers re-render. Presets: engine `cmd/hr_fx_presets.rs`, one
+  like a guide; without fonts it falls back to our 5 × 7 bitmaps. Presets: engine `cmd/hr_fx_presets.rs`, one
   UI rule `panels/hr_fx_presets.rs` (Image Trace now uses it too).
 - Files: algo `hr_looks/{kit,chroma,vignette,grain,glitch,vhs,text_art,fog}.rs` (own),
   `hr_looks/mod.rs`, `hr_looks/dither.rs` (ASCII out), `hr_looks/volumetric.rs`
-  (`model_farness`, `equalize` shared); engine `hr_looks_cmds.rs`, `cmd/hr_fx_clock.rs`,
-  `cmd/hr_fx_presets.rs`, `cmd/hr_text_art.rs` (own), `cmd.rs` (mods), `cmd/hr_anim_cmds.rs`
-  (`stamp_clock`), `cmd/hr_blur.rs` (`adopt_with` shared), `session/documents.rs` (adopt),
+  (`model_farness`, `equalize` shared); engine `hr_looks_cmds.rs`, `cmd/hr_fx_presets.rs`, `cmd/hr_text_art.rs` (own), `cmd.rs` (mods), `cmd/hr_blur.rs` (`adopt_with` shared), `session/documents.rs` (adopt),
   `cmd/smart_cmds/hr_incremental.rs` (local looks), `cmd/fx_layer_cmds/hr_everywhere_tests.rs`;
   ui-egui `panels/hr_film_ui.rs`, `panels/hr_fx_presets.rs` (own), `panels.rs`,
   `dialogs/filter_dialog.rs` (preset sync, hidden fields, full-resolution preview),
@@ -5945,8 +5862,7 @@ the same commit. Format:
   (SP/LP/EP). Signal: Bleed, Color Delay, Softness, Sharpen (tape halo), Color Noise, Fade. Tape:
   Noise (stretched grain + snow streaks with tails), Dropouts, Wobble, Jitter (frame hop),
   Interlace. Tracking: 0–5 bands, Band Height, Band Position (the first band; a line handle on the
-  image), the others placed by Seed; the picture bends into each band; animated they roll,
-  flicker and come and go. Head Switching (ragged bottom strip) + its height. On-Screen Text
+  image), the others placed by Seed; the picture bends into each band. Head Switching (ragged bottom strip) + its height. On-Screen Text
   (off by default): PLAY/PAUSE/FF and tape speed, counter, clock and date in our own 5 × 7
   letters, recorded on the tape so they bleed and tear. Settings fold into groups. Presets:
   Default, Clean, Home Video, Worn, Fast Forward, Paused, Broken. Old VHS effects open with the
@@ -6037,15 +5953,13 @@ the same commit. Format:
   Bloat**, **Twist**, **Repeat** (radial copies or a grid), and three fills that turn a filled
   shape into real shapes in its fill: **Halftone** (dots, squares, diamonds), **Line Fill**
   (engraving lines, optional waves) and **Scribble Fill**; the fills' size follows a linear or
-  radial ramp. Their numbers (and Lattice Warp's points) can be keyframed in Animation mode.
+  radial ramp.
   Also (same day, Magnus asked): **Repeat › Along a Path** (the top shape of the Vector layer is
   the path and only guides; the other shapes are spread along it, turned with it or not) and
   **Blend** (steps that turn each shape into the next one above it, outline and solid colours
   and strokes; a guide shape is left out of the chain).
 - How: `hr_vector_fx::more` (`Op::More`) maps the geometry like the other vector stages;
-  regeneration, masks, Expand and PSD/SVG export work unchanged. Keyframes: `HrProp::Fx` slots
-  `FX_VECTOR` (stage-level numbers by key, `VECTOR_FIELDS`) and `FX_LATTICE` (2 per point) in
-  `doc/hr_anim.rs`; `hr_anim_cmds::refresh_fx` regenerates vector effects. Along a Path and
+  regeneration, masks, Expand and PSD/SVG export work unchanged. Along a Path and
   Blend need the other shapes: `hr_vector_fx::refresh` passes a `Ctx` (guide outline, next shape)
   to `pieces`, which now returns each piece's own fill/stroke (Blend's steps). Blend matches the
   outlines by resampling them (`more::blend_paths`), so its steps are fine polylines.
@@ -6066,8 +5980,7 @@ the same commit. Format:
   `pixel_effect_items`, `all_effects_menu`).
 - Why: Magnus asked for Claude's list of vector effects plus a Blender-like lattice warp.
 - Files: engine `cmd/hr_vector_fx_more.rs` (+ `hr_vector_fx_more_tests.rs`), `// fork:` lines in
-  `cmd/hr_vector_fx.rs` (Op, op_of, pieces, stage_params, new_params, specs) and
-  `cmd/hr_anim_cmds.rs`; doc `hr_anim.rs` (Loc, vector slots); UI
+  `cmd/hr_vector_fx.rs` (Op, op_of, pieces, stage_params, new_params, specs); UI
   `panels/hr_vector_fx_more_ui.rs`, lines in `panels/hr_vector_fx_ui.rs` and `panels.rs`.
 - 2026-12-12: the Blend Steps slider goes to 500 and Repeat's Radial Copies to 100, as far as the
   engine clamps (`hr_vector_fx_more_ui.rs` field table).
@@ -6188,19 +6101,17 @@ the same commit. Format:
 - Area: [docs/fork/transform.md](docs/fork/transform.md)
 - Why: Magnus (grill 2026-12-10, changed 2026-12-17): a Blender-style Transform panel (2D only)
   with the layer's own Position, Rotation and Scale, which painting and other edits don't change,
-  that he can also key in Animation mode. Properties was too full, so the transform fields left
+  Properties was too full, so the transform fields left
   it entirely for their own window. Decisions: numbers are the layer's own transform; Scale X/Y
   linked by default; all layer kinds; a fixed pivot (Pivot X/Y + Center Pivot) the layer turns
   and scales around; Size W × H editable (sets Scale); Position from the top-left of the layer's
-  artboard in the rulers' unit. Step 1 of 3 (2: Scale X/Y as separate animation tracks and key
-  diamonds on every keyable value; 3: Alt-drag the pivot on the canvas, several selected layers
+  artboard in the rulers' unit. Step 1 of 2 (2: Alt-drag the pivot on the canvas, several selected layers
   change relatively).
 - Engine: `crates/engine/src/cmd/hr_placement.rs` (`read` → `Placement`, `layer.hrPlace`).
-  Pixel layers use their kept original's map and `hrphoto:pivot` (the numbers Animation mode
-  keys; an original is made on the first change). Other kinds use the stored pose
-  (`hrphoto:pose`) plus `hrphoto:poseShape` (height scale, size at 100 %), new in
-  `crates/doc/src/hr_anim.rs` (`stored_shape`; `set_stored_pose` keeps the height's share on a
-  uniform scale). `hr_anim_cmds::ensure_pivot` made `pub(crate)`.
+  Pixel layers use their kept original's map and `hrphoto:pivot` (an original is made on the first change). Other kinds use the stored pose
+  (`hrphoto:pose`) plus `hrphoto:poseShape` (height scale, size at 100 %), in
+  `crates/doc/src/hr_pose.rs` (`stored_shape`; `set_stored_pose` keeps the height's share on a
+  uniform scale). `crates/engine/src/cmd/hr_pose.rs` keeps them with the picture.
 - UI: `panels/hr_transform_panel.rs`; registered as a tab of the Properties group (`dock.rs`
   `Group::Properties` tabs, `panels/dock.rs` body, `panel_docking.rs` `PANELS` + icon), Window ›
   Transform (`menu_catalog.rs`), search aliases (`hr_labels.rs`). Properties lost its Transform

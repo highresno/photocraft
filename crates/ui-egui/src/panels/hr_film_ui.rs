@@ -2,7 +2,7 @@
 //! which fields each Type or Style uses and which on-image handles show. (Seed's Random button is
 //! the form's own, for every seed.)
 
-use photocraft_engine::hr_looks_cmds::{ANIMATED, CHROMA, FOG, TEXT_ART, VHS, VIGNETTE};
+use photocraft_engine::hr_looks_cmds::{CHROMA, FOG, TEXT_ART, VHS, VIGNETTE};
 use serde_json::{Map, Value};
 
 fn choice<'a>(f: &'a Map<String, Value>, key: &str, default: &'a str) -> &'a str {
@@ -15,10 +15,6 @@ fn on(f: &Map<String, Value>, key: &str) -> bool {
 
 /// Whether the form leaves out field `key` of `command` for the chosen options.
 pub(crate) fn hidden(command: &str, key: &str, f: &Map<String, Value>) -> bool {
-    // Animate starts off: no value = off, as its checkbox shows it.
-    if ANIMATED.contains(&command) && key == "animationSpeed" && !f.get("animate").and_then(Value::as_bool).unwrap_or(false) {
-        return true;
-    }
     match command {
         CHROMA => {
             let straight = choice(f, "type", "lens") == "straight";

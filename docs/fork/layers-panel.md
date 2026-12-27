@@ -134,8 +134,7 @@ Slug: `layers-panel` · Code tag: `fork(layers-panel)` · Last reviewed: 2026-12
 - Uses: [live-effects.md](live-effects.md) (effects lists, rings, fold), [masks.md](masks.md)
   (mask thumbs, `hr_mask_kit`), [locks.md](locks.md) (lock commands), [artboards.md](artboards.md)
   (scope, All button), [vector-layers.md](vector-layers.md) (`is_vector_layer`, vector thumbs).
-- Used by: Properties (`header_targets`), the Animation timeline's layer list (fold state),
-  Artboards panel (`field_box`, `middle_clicked`).
+- Used by: Properties (`header_targets`), Artboards panel (`field_box`, `middle_clicked`).
 - Removing this area breaks: `hr_artboards.rs` (`field_box`, `middle_clicked`), `layer_drag.rs`
   and `smart_ui.rs` (`clip_shift`, `middle_clicked`).
 

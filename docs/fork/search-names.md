@@ -15,7 +15,7 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
 - **Favorites**: the star on a row or Ctrl+D adds/removes one; Alt+↑/↓ reorders them (empty
   field). Favorites and recent commands survive a restart.
 - **Every feature is found**, also ones without a menu place (vector effects, Generative Fill,
-  Shy Layer, Join, Pixel / Vector / Animation mode…), with a place as path. Rows that can't run now
+  Shy Layer, Join, Pixel / Vector mode…), with a place as path. Rows that can't run now
   are greyed and say why instead of the path. UPSTREAM.md › Every feature in Search.
 - **Other apps' names find things**: "Camera Raw Filter", "Refine Edge", "Layer Style", "Trim
   Paths", "Repeater", and for tools "Selection Tool", "Pan", "Rotate Canvas", "AI Remove"…; an
@@ -61,9 +61,9 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
   that no menu has and that `INTERNAL` doesn't name (each with its reason). `PLACES` gives the
   path by id prefix (a test fails without one). `hint` is the greyed row's reason (engine
   `enabled` error; vector effects "Works on Vector layers"). `invoke` runs picks that need a
-  panel's params (mode switch, vector effect, Generative Fill dialog, Export Video);
-  `is_enabled`/`checked` serve the three mode shell commands `view.hrPixelMode`,
-  `view.hrVectorMode`, `view.hrAnimationMode`.
+  panel's params (mode switch, vector effect, Generative Fill dialog);
+  `is_enabled`/`checked` serve the two mode shell commands `view.hrPixelMode`,
+  `view.hrVectorMode`.
 - **Names**: `hr_labels.rs` is the ONE table. `FEATURES` = one row per command id (tools by their
   `tools.select.*` id): optional shown `name`, and `aliases`. `english_id` (by id) and `english`
   (whole strings: `exact`, then a renamed feature's unique label, then `WORDS`) are checked first
@@ -84,8 +84,8 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
   - `crates/ui-egui/src/hr_search.rs` - extras, `INTERNAL`, `PLACES`, `hint`, `invoke`.
   - `crates/ui-egui/src/input/hr_search_tap.rs` - Ctrl+Space tap vs hold.
   - `crates/ui-egui/src/hr_labels.rs` - the label table.
-  - `crates/ui-egui/src/hr_tokens.rs` - fixed-meaning colours (shared map; used by animation and
-    Layers panel areas).
+  - `crates/ui-egui/src/hr_tokens.rs` - fixed-meaning colours (shared map; used by the
+    Layers panel area).
   - `crates/engine/src/cmd/hr_registry.rs` - the fork's one command list (every area adds here).
   - `GLOSSARY.md`, `COMPONENTS.md` (repo root).
 - **Hook points in upstream files** (`git grep -n "fork(search-names"`):
@@ -107,7 +107,7 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
   - `crates/engine/src/cmd.rs` - `mod hr_registry`; one `v.extend(hr_registry::specs())`.
   - `crates/engine/src/prefs/customize.rs` - Search sharing Zoom In's key is not a conflict.
   - Also used: `panels/hr_vector_fx_list.rs` (vector effects list, ids only; vector-effects area),
-    `panels/hr_anim.rs` (`Mode::from_command`, `export_video`; animation area).
+    `panels/hr_mode_switch.rs` (`Mode::from_command`; toolbar area).
 - **Data and settings**: `Preferences::dialogs["hr.search"]` (`favorites`, `picked`; an old
   `recent` list is left unread); user key for
   `edit.search` in `Preferences::shortcuts`. egui temp ids: `palette-query`,
@@ -123,7 +123,7 @@ Slug: `search-names` · Code tag: `fork(search-names)` · Last reviewed: 2026-12
 - Used by every area: each fork command is found through `hr_registry`; each rename goes through
   `hr_labels`. [live-effects.md](live-effects.md) (Effects names, `top_menu`),
   [masks.md](masks.md) (Layer Mask names), [vector-layers.md](vector-layers.md) (Shape → Vector),
-  animation (mode commands), [layers-panel.md](layers-panel.md) (`hr_tokens` kind colours).
+  [toolbar.md](toolbar.md) (mode commands), [layers-panel.md](layers-panel.md) (`hr_tokens` kind colours).
 - Removing the label table breaks every renamed name (Vector, Effects, Layer Mask) at once.
 
 ## Removing it entirely

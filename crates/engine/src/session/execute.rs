@@ -274,11 +274,7 @@ impl Session {
         let previous_active_layer = st.active_layer;
         let mut doc = (*before).clone();
         let mut active = st.active_layer;
-        let onion = photocraft_doc::hr_anim::hide_onion(&mut doc); // fork(animation): the onion skin is a view, never part of an edit
         let r = f(&mut doc, &mut active)?;
-        if onion {
-            photocraft_doc::hr_anim::show_onion(&mut doc);
-        }
         if let Some(restrict) = restrict {
             channel_cmds::restrict_to_color(&before, &mut doc, restrict.layer, restrict.colors)?;
         }
@@ -294,7 +290,6 @@ impl Session {
         crate::fx_layer_cmds::refresh_all(&mut doc);
         crate::hr_vector_layer::adopt_loose_if_enabled(&mut doc); // fork(vector-layers): one vector layer type
         crate::cmd::hr_flare_follow::follow(&before, &mut doc); // fork(pixel-effects): effect points follow their layer
-        crate::cmd::hr_anim_cmds::after_edit(&before, &mut doc); // fork(animation): Animation mode keys what changed
         crate::hr_vector_layer::drop_emptied_if_enabled(&before, &mut doc, &mut active); // fork(vector-layers): emptied Vector layers go
         if crate::artboard_cmds::hr_model::settle_if_enabled(&before, &mut doc, label, &mut active, hr_boards) {
             crate::fx_layer_cmds::refresh_all(&mut doc); // fork(artboards): layers belong to the board they are on

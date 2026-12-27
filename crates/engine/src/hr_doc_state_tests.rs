@@ -1,4 +1,4 @@
-//! fork(layers-panel, animation, vector-panels): what the saved mark, a saved file and one undo
+//! fork(layers-panel, vector-panels): what the saved mark, a saved file and one undo
 //! hold (UPSTREAM.md › Fixes from the full app test).
 use crate::Session;
 use serde_json::json;
@@ -7,19 +7,6 @@ fn session() -> Session {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 64, "height": 64})).unwrap();
     s
-}
-
-#[test]
-fn opening_the_timeline_leaves_the_file_saved_and_a_key_does_not() {
-    let mut s = session();
-    let st = s.active_mut().unwrap();
-    st.saved_revision = st.revision;
-    s.execute("timeline.create", json!({"duration": 120, "fps": 24.0})).unwrap();
-    assert!(!s.active().unwrap().is_dirty(), "an empty timeline is no edit");
-    s.execute("timeline.setFrame", json!({"frame": 10})).unwrap();
-    assert!(!s.active().unwrap().is_dirty(), "nor is moving the playhead");
-    s.execute("layer.new.layer", json!({})).unwrap();
-    assert!(s.active().unwrap().is_dirty());
 }
 
 #[test]

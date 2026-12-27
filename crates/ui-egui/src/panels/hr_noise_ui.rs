@@ -1,5 +1,5 @@
 //! fork(pixel-effects): Fractal Noise's form (UPSTREAM.md › Fractal Noise): which fields show for the
-//! switches, its folding groups (Transform, Sub Settings, Evolution, Animate), and its colours,
+//! switches, its folding groups (Transform, Sub Settings, Evolution), and its colours,
 //! drawn with Gradient Map's own gradient editor (presets, stops, Location, Reverse, Dither).
 //!
 //! The form ([`crate::filter_dialog::body`]) has no app, so the hosts that draw it (the effect's
@@ -72,17 +72,15 @@ fn hidden(key: &str, f: &Map<String, Value>) -> bool {
         "scale" => !on(f, "uniformScaling", true),
         "scaleWidth" | "scaleHeight" => on(f, "uniformScaling", true),
         "cycle" => !on(f, "cycleEvolution", false),
-        "evolutionSpeed" | "drift" | "driftAngle" => !on(f, "animate", false),
         _ => false,
     }
 }
 
 /// The folding groups: (title, its fields, open at first). Each group's first field always shows.
-const SECTIONS: [(&str, &[&str], bool); 4] = [
+const SECTIONS: [(&str, &[&str], bool); 3] = [
     ("Transform", &["rotation", "uniformScaling", "scale", "scaleWidth", "scaleHeight", "offsetX", "offsetY"], true),
     ("Sub Settings", &["subInfluence", "subScaling", "subRotation", "subOffsetX", "subOffsetY", "centerSubscale"], false),
     ("Evolution", &["evolution", "cycleEvolution", "cycle", "seed"], true),
-    ("Animate", &["animate", "evolutionSpeed", "drift", "driftAngle"], true),
 ];
 
 /// Whether the form skips field `key` of `command`: hidden by a switch, or in a closed group (a
@@ -137,12 +135,11 @@ mod tests {
     fn switches_show_their_fields() {
         let mut f = Map::new();
         assert!(!hidden("scale", &f) && hidden("scaleWidth", &f));
-        assert!(hidden("cycle", &f) && hidden("evolutionSpeed", &f) && hidden("drift", &f));
+        assert!(hidden("cycle", &f));
         f.insert("uniformScaling".into(), json!(false));
         f.insert("cycleEvolution".into(), json!(true));
-        f.insert("animate".into(), json!(true));
         assert!(hidden("scale", &f) && !hidden("scaleHeight", &f));
-        assert!(!hidden("cycle", &f) && !hidden("driftAngle", &f));
+        assert!(!hidden("cycle", &f));
     }
 
     #[test]

@@ -15,13 +15,12 @@ pub mod blend_if;
 pub mod comps;
 pub mod effects;
 pub mod frame;
-pub mod hr_anim; // fork(animation): UPSTREAM.md › Animation mode
 pub mod hr_effect_layer; // fork(live-effects): UPSTREAM.md › Adjustment Layers replace what is below
 pub mod hr_builds; // fork(smart-objects-io): UPSTREAM.md › Imagine files (.imagine) with build stamp
-pub mod hr_anim_params; // fork(animation, live-effects): UPSTREAM.md › Keyframes for every Effect
 pub mod hr_fill; // fork(live-effects): UPSTREAM.md › Fill hides the layer, not its Effects
 pub mod hr_variants; // fork(generative-fill): UPSTREAM.md › Fixes from the full app test
-pub mod hr_mask_frames; // fork(animation): UPSTREAM.md › Animation mode (Mask per Frame)
+pub mod hr_pose; // fork(transform): UPSTREAM.md › Transform panel
+pub mod hr_still; // fork(smart-objects-io): UPSTREAM.md › No animation
 pub mod hr_overlays; // fork(guides-fields-text): UPSTREAM.md › Grid overlays
 pub mod hr_width; // fork(vector-tools): UPSTREAM.md › Width tool (variable stroke width)
 pub mod hr_vector_layer; // fork(vector-layers): UPSTREAM.md › Vector layers (the Vector layer marker)
@@ -766,8 +765,6 @@ pub struct Layer {
     /// fork(layers-panel): shy (UPSTREAM.md › Shy layers): the Layers panel folds the layer into a thin line.
     /// Panel-only; it never changes visibility or rendering.
     pub hr_shy: bool,
-    /// fork(animation): Mask per Frame cells (UPSTREAM.md › Animation mode); empty = one mask on every frame.
-    pub hr_mask_frames: Vec<hr_mask_frames::HrMaskCell>,
     /// fork(generative-fill): a Generative layer's variants.
     pub hr_variants: Option<Arc<hr_variants::HrVariants>>,
 }
@@ -807,7 +804,6 @@ impl Layer {
             xmp: None,
             hr_xform: None,
             hr_shy: false,
-            hr_mask_frames: Vec::new(),
             hr_variants: None,
         }
     }
@@ -916,9 +912,6 @@ impl Layer {
     fn reassign_ids(&mut self) {
         self.id = LayerId::fresh();
         self.psd_id = None;
-        for c in &mut self.hr_mask_frames {
-            c.id = LayerId::fresh().0; // fork(animation): Mask per Frame cells are told apart by id
-        }
         if let Some(ch) = self.children_mut() {
             for c in ch {
                 c.reassign_ids();

@@ -9,7 +9,6 @@
 //!   lost its coating), rows wavering, the whole frame hopping (Jitter), interlaced fields.
 //! - Tracking: up to five bands of torn rows and snow, each in its own place (Seed places them,
 //!   the first one goes where its handle is); the picture bends sideways into each band.
-//!   Animated they roll through the frame, flicker, come and go.
 //! - Head switching: the bottom rows skewed sideways in a ragged, noisy strip, as on every tape.
 //! - Mode: Pause gives the shaking noise bars of a paused tape, Fast Forward many thin rolling
 //!   bands. Tape Quality (SP, LP, EP) makes everything softer and noisier.
@@ -97,7 +96,6 @@ pub struct Settings {
     pub clock: String,
     pub text_size: f32,
     pub seed: f32,
-    pub time: f32,
 }
 
 impl Default for Settings {
@@ -129,7 +127,6 @@ impl Default for Settings {
             clock: String::new(),
             text_size: 40.0,
             seed: 1.0,
-            time: 0.0,
         }
     }
 }
@@ -194,12 +191,11 @@ impl Settings {
         (p.bleed_r + p.delay + p.soft_r + p.ring) as f32 + p.wobble + 4.0 + TEAR * p.tracking + SKEW * p.head * 1.3 + p.jitter * 12.0 + modes + 8.0
     }
 
-    fn osd(&self, b: Rect, time: f32) -> Option<Osd> {
+    fn osd(&self, b: Rect) -> Option<Osd> {
         if !self.on_screen_text {
             return None;
         }
         let pick = |v: &str, d: &str| if v.trim().is_empty() { d.to_string() } else { v.to_string() };
-        let secs = (time / 30.0).max(0.0) as u32;
         let lines = Lines {
             status: Some(
                 match self.mode {
@@ -210,7 +206,7 @@ impl Settings {
                 .into(),
             ),
             speed: Some(self.quality.label().into()),
-            counter: self.show_counter.then(|| format!("{}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60)),
+            counter: self.show_counter.then(|| "0:00:00".into()),
             clock: self.show_date.then(|| pick(&self.clock, DEFAULT_CLOCK)),
             date: self.show_date.then(|| pick(&self.date, DEFAULT_DATE)),
         };
@@ -237,11 +233,10 @@ fn wave(x: f32, y: i32, c: u32, seed: u32) -> f32 {
     hash01(i, y, c, seed) * (1.0 - f) + hash01(i.saturating_add(1), y, c, seed) * f
 }
 
-/// The bands of this frame, placed over `b`.
-fn bands(s: &Settings, p: &P, b: Rect, t: f32) -> Vec<Band> {
+/// The bands, placed over `b`.
+fn bands(s: &Settings, p: &P, b: Rect) -> Vec<Band> {
     let h = b.height().max(1) as f32;
     let base = clampf(s.seed, 0.0, 1e6, 1.0) as u32;
-    let moving = t > 0.0;
     let mut out = Vec::new();
     let wrap = |v: f32| b.y0 as f32 + v.rem_euclid(1.0) * h;
     if p.tracking > 0.0 {
@@ -251,25 +246,16 @@ fn bands(s: &Settings, p: &P, b: Rect, t: f32) -> Vec<Band> {
             let fast = s.mode == Mode::FastForward;
             // The first band stays where its handle put it; the others are the seed's.
             let start = if k == 0 { clampf(s.band_position, 0.0, 1.0, 0.8) } else { hash01(kk, 0, 60, base) };
-            let roll = (0.004 + hash01(kk, 1, 61, base) * 0.008) * if fast { 6.0 } else { 1.0 };
-            let y = wrap(start - t * roll);
+            let y = wrap(start);
             let height = if fast { 0.4 + hash01(kk, 2, 62, base) * 0.5 } else { 0.6 + hash01(kk, 2, 62, base) * 0.8 } * if k == 0 { 1.0 } else { 0.8 };
-            let mut strength = p.tracking * if k == 0 { 1.0 } else { 0.55 + hash01(kk, 3, 63, base) * 0.45 };
-            if moving {
-                // Flicker, and the extra bands come and go.
-                strength *= 0.65 + 0.35 * hash01(kk, (t / 3.0).floor() as i32, 64, base);
-                if k > 0 && !fast && hash01(kk, (t / 40.0).floor() as i32 + kk * 7, 65, base) < 0.35 {
-                    continue;
-                }
-            }
+            let strength = p.tracking * if k == 0 { 1.0 } else { 0.55 + hash01(kk, 3, 63, base) * 0.45 };
             out.push(Band { y, half: (p.band_h * height * h * 0.5).max(1.5), strength, snow: strength });
         }
     }
     if s.mode == Mode::Pause {
-        // Two thick bars of noise, shaking a little when it plays.
+        // Two thick bars of noise.
         for k in 0..2 {
-            let shake = if moving { (hash01(k, t.floor() as i32, 66, base) - 0.5) * 0.01 } else { 0.0 };
-            let y = b.y0 as f32 + (0.28 + 0.42 * k as f32 + (hash01(k, 0, 67, base) - 0.5) * 0.12 + shake) * h;
+            let y = b.y0 as f32 + (0.28 + 0.42 * k as f32 + (hash01(k, 0, 67, base) - 0.5) * 0.12) * h;
             out.push(Band { y, half: h * (0.025 + hash01(k, 1, 68, base) * 0.015), strength: 0.8, snow: 1.6 });
         }
     }
@@ -287,10 +273,9 @@ struct Row {
     dim: f32,
 }
 
-#[allow(clippy::too_many_arguments)]
-fn row(s: &Settings, p: &P, b: Rect, bands: &[Band], y: i32, t: f32, seed: u32, frame_dy: i32) -> Row {
+fn row(s: &Settings, p: &P, b: Rect, bands: &[Band], y: i32, seed: u32) -> Row {
     let yf = y as f32;
-    let mut dx = p.wobble * ((yf * 0.045 + t * 0.9).sin() * 0.6 + (yf * 0.31 + t * 2.3).sin() * 0.25 + (hash01(y, 1, 41, seed) - 0.5) * 0.3);
+    let mut dx = p.wobble * ((yf * 0.045).sin() * 0.6 + (yf * 0.31).sin() * 0.25 + (hash01(y, 1, 41, seed) - 0.5) * 0.3);
     dx += (hash01(y, 2, 46, seed) - 0.5) * p.jitter * 1.5;
     let (mut band, mut snow) = (0.0f32, 0.0f32);
     for (k, bd) in bands.iter().enumerate() {
@@ -317,7 +302,7 @@ fn row(s: &Settings, p: &P, b: Rect, bands: &[Band], y: i32, t: f32, seed: u32, 
         head = p.head * (0.4 + 0.6 * f);
         dx += p.head * SKEW * f.powf(1.5) * (0.8 + 0.4 * hash01(y, 3, 48, seed));
     }
-    let mut src_y = y + frame_dy;
+    let mut src_y = y;
     // A paused tape shows one field twice.
     if s.mode == Mode::Pause {
         src_y = src_y.div_euclid(2) * 2;
@@ -389,8 +374,7 @@ fn streak(x: i32, y: i32, cell: i32, chance: f32, len: f32, c: u32, seed: u32) -
 
 pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32> {
     let p = s.p();
-    let seed = seed_at(s.seed, s.time);
-    let t = clampf(s.time, 0.0, 1e7, 0.0);
+    let seed = seed_at(s.seed);
     let b = ctx.bounds;
     let n = src.ch;
     let mut data = super::copy_out(src, out);
@@ -398,15 +382,8 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
     if n == 0 || ow == 0 || data.len() < ow * oh * n {
         return data;
     }
-    let bands = bands(s, &p, b, t);
-    let osd = s.osd(b, t);
-    // The whole frame hops when it plays (more when paused).
-    let frame_dy = if t > 0.0 {
-        let hop = p.jitter * 6.0 + if s.mode == Mode::Pause { 3.0 } else { 0.0 };
-        ((hash01(t.floor() as i32, 0, 49, s.seed as u32) - 0.5) * 2.0 * hop).round() as i32
-    } else {
-        0
-    };
+    let bands = bands(s, &p, b);
+    let osd = s.osd(b);
     // The source with the on-screen text drawn in, as the tape recorded it.
     let px = |x: i32, y: i32| -> [f32; 4] {
         let c = at(src, ctx, x, y);
@@ -425,7 +402,7 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
     let (mut ys, mut is, mut qs) = (vec![0.0f32; len], vec![0.0f32; len], vec![0.0f32; len]);
     let fast = s.mode == Mode::FastForward;
     for y in out.y0..out.y1 {
-        let r = row(s, &p, b, &bands, y, t, seed, frame_dy);
+        let r = row(s, &p, b, &bands, y, seed);
         let x_start = out.x0 - m;
         let fx = r.dx.floor();
         let frac = r.dx - fx;
@@ -571,16 +548,6 @@ mod tests {
         let differs = |y: usize| (0..64).any(|x| (on[(y * 64 + x) * 3] - off[(y * 64 + x) * 3]).abs() > 0.05);
         assert!(differs(199), "bottom row changes");
         assert!(!differs(100), "middle stays");
-    }
-
-    #[test]
-    fn moving_bands_roll_between_frames() {
-        let b = Rect::new(0, 0, 32, 400);
-        let s = Settings { tracking: 100.0, bands: 1.0, ..calm() };
-        let p = s.p();
-        let a = bands(&s, &p, b, 0.0);
-        let c = bands(&s, &p, b, 30.0);
-        assert!((a[0].y - c[0].y).abs() > 2.0, "{} vs {}", a[0].y, c[0].y);
     }
 }
 

@@ -114,15 +114,15 @@ pub(crate) fn transform(l: &mut Layer, h: &Homography, interp: Interp, ctl: &Int
     Ok(true)
 }
 
-/// fork(transform, animation): an animated pixel layer (one with a pivot) has a position, scale
+/// fork(transform): a pixel layer placed by numbers (one with a pivot) has a position, scale
 /// and rotation, which cannot say "mirrored", so a flip goes into its original: `by`, the map that
 /// just mirrored it, decides which way. What shows does not change.
 pub(crate) fn unmirror(l: &mut Layer, by: &[f64; 6]) {
-    use photocraft_doc::hr_anim;
-    let Some(p) = hr_anim::pivot(l) else { return };
+    use photocraft_doc::hr_pose;
+    let Some(p) = hr_pose::pivot(l) else { return };
     let Some(x) = l.hr_xform.as_deref_mut() else { return };
     let m = x.map;
-    let Some((across, _)) = crate::cmd::hr_anim_map::mirror(by).or_else(|| crate::cmd::hr_anim_map::mirror(&[m[0], m[3], m[1], m[4], m[2], m[5]])) else { return };
+    let Some((across, _)) = crate::cmd::hr_pose::mirror(by).or_else(|| crate::cmd::hr_pose::mirror(&[m[0], m[3], m[1], m[4], m[2], m[5]])) else { return };
     if m[0] * m[4] - m[1] * m[3] >= 0.0 {
         return;
     }
@@ -133,7 +133,7 @@ pub(crate) fn unmirror(l: &mut Layer, by: &[f64; 6]) {
     let f = if across { [-1.0, 0.0, k, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0, 0.0, -1.0, k, 0.0, 0.0, 1.0] };
     x.map = Homography(m).mul(&Homography(f)).0;
     let at = if across { [k - p[0], p[1]] } else { [p[0], k - p[1]] };
-    hr_anim::set_pivot(l, at);
+    hr_pose::set_pivot(l, at);
 }
 
 /// Image Size, Canvas Size, Crop and canvas turns mapped every layer by `a` (document →

@@ -1,6 +1,6 @@
 //! fork(pixel-effects): Film Grain: the grain of real film. Soft clumps of a set size (two scales, Roughness
-//! mixes the finer one in), strongest in the midtones as on film, mono or in colour, and new grain
-//! every frame when it animates. The grain sits on document pixels, so tiles join seamlessly.
+//! mixes the finer one in), strongest in the midtones as on film, mono or in colour.
+//! The grain sits on document pixels, so tiles join seamlessly.
 
 use photocraft_geom::Rect;
 use serde::{Deserialize, Serialize};
@@ -25,13 +25,11 @@ pub struct Settings {
     pub shadows: f32,
     pub highlights: f32,
     pub seed: f32,
-    /// The frame clock ([`super::kit::clock`]).
-    pub time: f32,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { amount: 25.0, size: 25.0, roughness: 50.0, color: 0.0, shadows: 60.0, highlights: 30.0, seed: 1.0, time: 0.0 }
+        Settings { amount: 25.0, size: 25.0, roughness: 50.0, color: 0.0, shadows: 60.0, highlights: 30.0, seed: 1.0 }
     }
 }
 
@@ -65,7 +63,7 @@ pub(crate) fn kernel(s: &Settings, src: &Image, out: Rect, ctx: &Ctx) -> Vec<f32
     let rough = clampf(s.roughness, 0.0, 100.0, 50.0) / 100.0;
     let colour = clampf(s.color, 0.0, 100.0, 0.0) / 100.0;
     let (sh, hi) = (clampf(s.shadows, 0.0, 100.0, 60.0) / 100.0, clampf(s.highlights, 0.0, 100.0, 30.0) / 100.0);
-    let seed = seed_at(s.seed, s.time);
+    let seed = seed_at(s.seed);
     each(src, out, ctx, |x, y, c| {
         let l = lum(c);
         let response = if l < 0.5 { sh + (1.0 - sh) * (l * 2.0) } else { 1.0 + (hi - 1.0) * ((l - 0.5) * 2.0) };
@@ -85,14 +83,14 @@ mod tests {
     use photocraft_color::ColorMode;
 
     #[test]
-    fn grain_changes_grey_and_a_new_frame_gives_new_grain() {
+    fn grain_changes_grey_and_another_seed_gives_other_grain() {
         let b = Rect::new(0, 0, 32, 32);
         let mut src = Image::new(b, 3);
         src.data.fill(0.5);
         let ctx = Ctx { bounds: b, mode: ColorMode::Rgb, alpha: false };
         let a = kernel(&Settings::default(), &src, b, &ctx);
         assert!(a.iter().any(|v| (*v - 0.5).abs() > 0.02), "grain shows");
-        let later = kernel(&Settings { time: 1.0, ..Settings::default() }, &src, b, &ctx);
-        assert_ne!(a, later, "a new frame has new grain");
+        let other = kernel(&Settings { seed: 2.0, ..Settings::default() }, &src, b, &ctx);
+        assert_ne!(a, other);
     }
 }

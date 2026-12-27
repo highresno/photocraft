@@ -4,8 +4,8 @@ Slug: `toolbar` · Code tag: `fork(toolbar)` · Last reviewed: 2026-12-12
 
 ## What Magnus sees
 
-- **Pixel / Vector switch.** A capsule in the title bar (right after the app icon; Animation is
-  its third side, see the `animation` area). Vector swaps only the
+- **Pixel / Vector switch.** A capsule in the title bar (right after the app icon; no
+  Animation side any more, UPSTREAM.md › No animation). Vector swaps only the
   toolbar for a fixed vector set (selection, pen, pencil, type, shapes, Shape Builder, cutters,
   rotate/reflect/scale/shear, samplers, artboard, view tools); panels and layout stay. Each side
   remembers its last tool and its Pen/shape Path-or-Vector choice; the Pen and shapes draw paths
@@ -59,7 +59,7 @@ Slug: `toolbar` · Code tag: `fork(toolbar)` · Last reviewed: 2026-12-12
 - 2026-12-17: scrapped the wheel and its colour hub for a list of ALL tools (both modes in one,
   no mode switch in it), dense, centred on the canvas, short names, no colours, hold-release
   kept (prototype https://claude.ai/artifact/KzAWh3dWpKyMXLEemhj5yq, grill).
-- 2026-12-06 16:20 and 2026-12-09: one shortcut set for Pixel, Vector and Animation; a letter
+- 2026-12-06 16:20 and 2026-12-09: one shortcut set for Pixel and Vector; a letter
   always means the same tool; he reviews all keys himself at the end. Don't change his keys.
 - 2026-12-10: what the pointer has must be what the toolbar shows (B in Vector mode); no badge by
   the pointer.
@@ -81,7 +81,7 @@ read it. Which tool a slot picks is `toolbar::slot_tool` (active, else last used
 **Switching mode**: `hr_vector_toolbar::set_mode` stores the side's tool (`hr_pixel_tool` /
 `hr_vector_tool`) and Path/Vector choice (`hr_pixel_modes` / `hr_vector_modes`), flips
 `hr_vector_toolbar`, applies `follow_mode`, and selects the remembered tool. The commands
-`view.hrPixelMode` / `view.hrVectorMode` and the capsule (`hr_anim::switch`, `hr_anim::set_mode`)
+`view.hrPixelMode` / `view.hrVectorMode` and the capsule (`hr_mode_switch::switch`, `set_mode`)
 call it. `tool_memory.rs` applies `follow_mode` at start.
 
 **Letters**: `input/shortcuts.rs` `select_tool_by_key` builds the letter's group from `Tool::key`
@@ -118,7 +118,7 @@ arrow bitmap and the fading icon box; `has_box` lists the tools that get it; `ca
 
 - **Own files** (delete on removal):
   - `crates/ui-egui/src/panels/hr_vector_toolbar.rs` - Vector set, shown slots, mode switching,
-    `follow_mode`, `cap_centred_y` (text helper also used by `hr_anim` and the layout tabs).
+    `follow_mode`, `cap_centred_y` (text helper also used by the switch and the layout tabs).
   - `crates/ui-egui/src/tools/hr_tool_list.rs` - the tool list (Q).
   - `crates/ui-egui/src/input/hr_tool_cycle.rs` - Next/Previous in Group, mouse buttons.
   - `crates/ui-egui/src/input/hr_tool_flash.rs` - slot flash, `shown_of`.
@@ -171,13 +171,12 @@ arrow bitmap and the fading icon box; `has_box` lists the tools that get it; `ca
 
 ## Depends on / used by
 
-- Needs: [animation](animation.md) for the capsule (`hr_anim::switch`, third mode; the easing
-  panel replaces the toolbar in Animation mode); [vector-panels](vector-panels.md) for the
+- Needs: [vector-panels](vector-panels.md) for the
   Fill/Stroke chips the toolbar shows; [vector-tools](vector-tools.md) and
   [colour](colour.md) for the tools in `VECTOR_SECTIONS` and the pickers.
 - Used by: [panels](panels.md) (Focus mode hides the toolbar, keeps the tool list),
   [search-names](search-names.md) (mode commands), every tool's options (bar metrics).
-- Removing this area breaks: the mode commands and `hr_anim::switch` (they call `set_mode`), the
+- Removing this area breaks: the mode commands (`hr_mode_switch`), the
   vector tools' place in the toolbar, `cap_centred_y` users.
 
 ## Removing it entirely
@@ -186,10 +185,9 @@ arrow bitmap and the fading icon box; `has_box` lists the tools that get it; `ca
 2. Revert every `fork(toolbar)` hook to upstream (`git grep -n "fork(toolbar"`), including the
    widths and the bottom Quick Mask / Screen Mode block in `toolbar.rs`, the tool icon block in
    `options_bar.rs`, the title text in `title_bar.rs`, Quick Mask's Q, `Tool::key` letters.
-3. Move `cap_centred_y` into `hr_anim.rs` (or drop the Animation switch too).
-4. Drop the `ToolOptions` `hr_*` fields above (serde ignores unknown keys, so old settings load)
+3. Drop the `ToolOptions` `hr_*` fields above (serde ignores unknown keys, so old settings load)
    and the three preference fields.
-5. Remove the FEATURES rows and the glossary rows. `cargo check -p photocraft-ui-egui -p
+4. Remove the FEATURES rows and the glossary rows. `cargo check -p photocraft-ui-egui -p
    photocraft-engine`; `git grep "fork(toolbar"` returns nothing.
 
 ## Building on it

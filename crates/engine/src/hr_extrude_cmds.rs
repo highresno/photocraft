@@ -110,7 +110,7 @@ pub fn front_box(doc: &Document, id: photocraft_doc::LayerId) -> Option<Rect> {
             .filter(|(_, _, s)| crate::hr_vector_layer::owner(doc, s.id) == Some(id))
             .fold(Rect::EMPTY, |b, (_, _, s)| {
                 // The shape as drawn, whichever artboard it hangs past.
-                let r = photocraft_doc::hr_anim::content_box(s);
+                let r = photocraft_doc::hr_pose::content_box(s);
                 if r.is_empty() {
                     b
                 } else if b.is_empty() {
@@ -120,7 +120,7 @@ pub fn front_box(doc: &Document, id: photocraft_doc::LayerId) -> Option<Rect> {
                 }
             })
     } else {
-        photocraft_doc::hr_anim::content_box(l)
+        photocraft_doc::hr_pose::content_box(l)
     };
     (!b.is_empty()).then_some(b)
 }

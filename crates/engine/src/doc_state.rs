@@ -161,17 +161,7 @@ impl DocState {
     /// (marquee, lasso, Magic Wand, Quick / Object Selection, Select › …) is a history step but
     /// not an edit, so it neither marks the file modified nor makes closing ask to save.
     pub(crate) fn keeps_clean(&self, before: &Document) -> bool {
-        self.saved_revision == self.revision && (layer_multi_cmds::selection_only_change(before, &self.doc) || self.only_got_a_timeline(before))
-    }
-    /// fork(animation): opening the Timeline gives a document an empty timeline; that is no edit
-    /// until something is animated (UPSTREAM.md › Fixes from the full app test).
-    fn only_got_a_timeline(&self, before: &Document) -> bool {
-        if before.timeline.is_some() || !self.doc.timeline.as_ref().is_some_and(|t| t.hr_tracks.is_empty()) {
-            return false;
-        }
-        let mut with = before.clone();
-        with.timeline = self.doc.timeline.clone();
-        layer_multi_cmds::selection_only_change(&with, &self.doc)
+        self.saved_revision == self.revision && layer_multi_cmds::selection_only_change(before, &self.doc)
     }
     /// fork(layers-panel): the document as a save writes it, with the selected layers in it, so
     /// they are selected again when the file opens. The selection is view state: changing it marks

@@ -52,7 +52,7 @@ Slug: `artboards` · Code tag: `fork(artboards)` · Last reviewed: 2026-12-12
   past the active board shows faintly.
 
 Lives in other areas but depends on this one: "Ignore Artboard Edges" on effects
-([live-effects.md](live-effects.md)), the timeline hiding artboards (animation), Copy Full
+([live-effects.md](live-effects.md)), Copy Full
 Layers / Copy what the canvas shows and Export Vector's artboard clip (smart-objects-io), the
 locked Background layer (locks).
 
@@ -184,7 +184,7 @@ takes `at`; `layer.artboard.addBeside` takes `background`/`color`.
 
 - Uses: upstream's artboard groups and commands, `locks` (locked Background, `hr_lock_guard`).
 - Used by: [live-effects.md](live-effects.md) (effect layers and smart stacks render over
-  `layer_rect`; Ignore Artboard Edges), animation (timeline hides boards), smart-objects-io (Copy
+  `layer_rect`; Ignore Artboard Edges), smart-objects-io (Copy
   takes what the board shows; vector export clips boards), guides-fields-text (guides per board),
   layers-panel (header line, All button sits in the Finder header).
 - Removing this area breaks: every `hr_canvas::*` caller (they would need `doc.bounds()` back),

@@ -66,8 +66,8 @@ the mask behaviour).
 
 **UI.** `MaskRef` (`hr_mask_kit.rs`) names a mask: `Layer`, `Vector`, `Effect { stage, index }`,
 `Effects`. Everything in the Layers panel (menu, modifier clicks, thumbnail drawing, drag, drop,
-trash) takes a `MaskRef`; layer rows (`layer_row.rs`, `mask_thumbs_ui.rs`), effect rows
-(`smart_ui.rs`) and the timeline (`hr_anim*.rs`) only call it. `hr_mask_props::targeted` finds
+trash) takes a `MaskRef`; layer rows (`layer_row.rs`, `mask_thumbs_ui.rs`), and effect rows
+(`smart_ui.rs`) only call it. `hr_mask_props::targeted` finds
 the one targeted mask; `properties.rs` calls `hr_mask_props::show` for it. The overlay:
 `hr_mask_overlay::auto_view` (rubylith, display only, through `canvas/channel_view.rs::ensure`)
 or `hr_vector_mask_view::ghost` (tinted duplicate under the layer, or an inverted tint fill above
@@ -135,8 +135,7 @@ vector side `hr_vector_fx_masks.rs`.
 
 - Needs [live-effects](live-effects.md) (stage masks, Effects list, `refresh_stack`) and the
   Layers panel rows ([layers-panel](layers-panel.md)).
-- Used by [animation](animation.md) (Mask per Frame uses `set_layer_mask_target`, mask thumbs),
-  [vector-effects](vector-effects.md) (masks on vector effects), [locks](locks.md)
+- Used by [vector-effects](vector-effects.md) (masks on vector effects), [locks](locks.md)
   (`check_all_unlocked` in transfer).
 - Removing this area breaks: effect mask menus/drag in the Effects rows, the Properties mask
   section, mask overlay, and every doc literal with `expand: 0.0`.

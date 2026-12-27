@@ -64,6 +64,9 @@ Slug: `smart-objects-io` · Code tag: `fork(smart-objects-io)` · Last reviewed:
 - **PSD round trip of Imagine-only layers** (shared with live-effects): a layer Photoshop can't
   show is written as its pixels plus a private `phLy` block holding the real layer, which Imagine
   restores on open unless the PSD's layer was changed elsewhere.
+- **Old animated files** open as still pictures with every drawing kept: `doc/hr_still.rs`, called
+  first in `Session::add_document`; masks of other frames in `format/convert.rs` (UPSTREAM.md › No
+  animation).
 
 ## Why
 
@@ -262,7 +265,7 @@ export. UI window `hr_vector_export_ui.rs` (state in a static, preview cached by
   order (UPSTREAM.md › Fixes from the full app test).
 - 2026-12-25: sVG and AI export keeps text, images, the background and effects (UPSTREAM.md ›
   Fixes from the full app test).
-- 2026-12-25: imagine warns before a save that would lose animation or effects (UPSTREAM.md ›
+- 2026-12-25: imagine warns before a save that would lose effects (UPSTREAM.md ›
   Fixes from the full app test).
 - 2026-12-25: 32 Bits/Channel no longer makes the image darker (UPSTREAM.md › Fixes from the full
   app test).

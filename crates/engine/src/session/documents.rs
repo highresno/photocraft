@@ -166,6 +166,7 @@ impl Session {
     /// Preserve its identity unless another open document already owns it.
     /// Identity-dependent callers must read the admitted document at the returned index.
     pub fn add_document(&mut self, mut doc: Document, path: Option<String>) -> usize {
+        photocraft_doc::hr_still::make_still(&mut doc); // fork(smart-objects-io): animated files open as stills (UPSTREAM.md › No animation)
         crate::hr_retired_brush::drop_strokes(&mut doc); // fork(vector-tools): Vector Brush strokes leave quietly
         crate::cmd::hr_vector_fx::refresh(&mut doc); // fork(vector-effects): live Symmetry and Offset Path
         crate::fx_layer_cmds::hr_pointwise::register(); // fork(live-effects)

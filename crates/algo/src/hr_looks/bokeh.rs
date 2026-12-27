@@ -45,7 +45,7 @@ pub struct Settings {
     pub center_x: f32,
     pub center_y: f32,
     pub spread: f32,
-    /// Moves every disc along its own path (key it for animation).
+    /// Moves every disc along its own path.
     pub drift: f32,
     #[serde(skip)]
     pub sprites: Prepared<Vec<Sprite>>,

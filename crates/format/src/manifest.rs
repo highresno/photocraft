@@ -265,7 +265,7 @@ pub struct LayerM {
     /// fork(layers-panel): shy in the Layers panel (UPSTREAM.md › Shy layers); missing in older files = not shy.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hr_shy: bool,
-    /// fork(animation): Mask per Frame cells (UPSTREAM.md › Animation mode); missing in older files = none.
+    /// fork(smart-objects-io): one mask per frame, from when the app animated; only read (UPSTREAM.md › No animation).
     #[serde(default, skip_serializing_if = "Vec::is_empty", rename = "hrMaskFrames")]
     pub hr_mask_frames: Vec<MaskCellM>,
     /// fork(generative-fill): a Generative layer's variants; missing in older files = none.
@@ -280,7 +280,7 @@ pub struct VariantsM {
     pub images: Vec<Hash>,
 }
 
-/// fork(animation): one Mask per Frame cell: its frames and its mask (none = no mask there).
+/// fork(smart-objects-io): one of [`LayerM::hr_mask_frames`]: its frames and its mask (none = no mask there).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaskCellM {
     pub start: u32,

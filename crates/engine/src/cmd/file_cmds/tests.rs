@@ -3341,21 +3341,6 @@ fn openraster_holds_a_document_only_when_it_drops_nothing() {
     assert!(losses_at(&adjusted, "a.psd").is_empty());
 }
 
-/// fork(animation): a PSD, TIFF or OpenRaster file dropped the keyframes without a word.
-#[test]
-fn an_animation_is_a_loss_everywhere_but_in_an_imagine_file() {
-    let mut s = session(16, 16, 8);
-    s.execute("layer.new.layer", json!({})).unwrap();
-    let id = s.active().unwrap().active_layer.unwrap();
-    s.execute("timeline.create", json!({"duration": 10, "fps": 24.0})).unwrap();
-    s.execute("anim.setKey", json!({"layer": id.0, "prop": "opacity", "frame": 0, "value": 0.5})).unwrap();
-    let d = doc(&s).clone();
-    for p in ["a.psd", "a.psb", "a.tif", "a.ora"] {
-        assert!(losses_at(&d, p).iter().any(|l| l.contains("animation")), "{p}");
-    }
-    assert!(losses_at(&d, "a.imagine").is_empty() && losses_at(&d, "a.png").is_empty());
-}
-
 /// fork(smart-objects-io): OpenRaster has no effects; a layer's are kept in its pixels.
 #[test]
 fn openraster_layers_keep_the_look_of_their_effects() {

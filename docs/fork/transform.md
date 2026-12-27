@@ -25,8 +25,7 @@ Slug: `transform` · Code tag: `fork(transform)` · Last reviewed: 2026-12-17
   its original pixels; moving it leaves the layer still) with **Center Pivot**, then "Original: W ×
   H px" and **Reset Transform** (back to 100 %, unturned, centred where it is; no loss). Painting,
   filters and point edits don't change the numbers. Every layer kind but adjustment, fill,
-  artboard and frame layers. In Animation mode the Position, Rotation and Scale fields key with K
-  (both Scale fields key the one Scale track for now). Properties has no Transform section and no
+  artboard and frame layers. Properties has no Transform section and no
   X/Y/W/H any more. (Transform panel; Reset Transform and turned box)
 - **Reset Transform** also in the right-click menu (and Layer › Smart Objects, Search: Reset
   Image, Reset Rotation, Reset Scale, Original Size, Restore Original). On a pixel layer it is
@@ -102,8 +101,8 @@ Move options bar and the Illustrator-style modifiers (`drag_modes.rs`).
 
 **Transform panel** (`crates/engine/src/cmd/hr_placement.rs`, `panels/hr_transform_panel.rs`):
 `hr_placement::read` gives a `Placement` (pos, rotation, scale X/Y, base size, pivot offset).
-Pixel layers: `hr_orient_cmds::of` + `hr_anim::pivot` (original's pixels), or the content's
-centre at 100 % before they have an original. Other kinds: `hr_anim::stored_pose` (x, y, width
+Pixel layers: `hr_orient_cmds::of` + `hr_pose::pivot` (original's pixels), or the content's
+centre at 100 % before they have an original. Other kinds: `hr_pose::stored_pose` (x, y, width
 scale, rotation; the pivot is the pose's position) + `stored_shape` (height scale, size at
 100 %), or, never placed, centred at 100 % (smart objects: relative to their source via `of`).
 `layer.hrPlace` moves the pivot first (layer still), then builds the target map: pixel layers
@@ -122,6 +121,8 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
 
 - **Own files** (delete on removal):
   - `crates/doc/src/hr_xform.rs` - `PixelXform` (original, map, rendered).
+  - `crates/doc/src/hr_pose.rs`, `crates/engine/src/cmd/hr_pose.rs` - pivot and pose in the layer's XMP, and
+    how they follow Free Transform and canvas changes.
   - `crates/engine/src/hr_xform.rs` - transform, reconcile, sync, geometry, preference flag; tests.
   - `crates/engine/src/cmd/hr_orient_cmds.rs` - `of`, `Orientation`, `Parts`, Reset Transform for
     pixel layers, `layer.hrSetTransform`; tests.
@@ -149,9 +150,7 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
     `canvas/transform_controls.rs` (quad box, quick open, auto commit), `canvas.rs` (quad hover
     cursor), `panels/layer_props_ui.rs` (`HR_TRANSFORM_IN_PROPERTIES` hides the section; `LINK_W`
     shared), `panels/properties.rs` (`layer_controls` X/Y/W/H hidden), `dock.rs` + `panels/dock.rs` +
-    `panels/panel_docking.rs` (Transform tab and icon), `menu_catalog.rs` (Window › Transform),
-    doc `hr_anim.rs` (`stored_shape`, `set_stored_pose`), engine `cmd.rs`/`hr_registry.rs` (mod, specs),
-    `hr_anim_cmds.rs` (`ensure_pivot` shared),
+    `panels/panel_docking.rs` (Transform tab and icon), `menu_catalog.rs` (Window › Transform), engine `cmd.rs`/`hr_registry.rs` (mod, specs),
     `panels/layer_menu_ui.rs` (Reset row for pixel layers), `panels/options_bar.rs` (Move bar kept),
     `state/tool_options.rs` (`hr_move_show_transform` on, Move target "group"),
     `tools/move_box.rs` (empty click deselects; test; marquee target), `prefs/prefs_ui/fields.rs`
@@ -173,13 +172,12 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
 ## Depends on / used by
 
 - Uses: upstream Free Transform (`transform_tool`), smart object placement (`smart_cmds`).
-- Used by: [animation](animation.md) (`hr_anim_cmds` poses render from the original),
-  [locks](locks.md) (`hr_lock_guard` compares maps: a moved original is a move),
+- Used by: [locks](locks.md) (`hr_lock_guard` compares maps: a moved original is a move),
   [pixel-effects](pixel-effects.md) (`hr_flare_follow`: flare pins follow the map),
   [artboards](artboards.md) (Hand with an open box). Neighbour: Direct Selection's share of
   "Move tool like Vector's Selection tool" (`direct_select.rs`) is [vector-tools](vector-tools.md);
   `hr_style_picker.rs` reuses `tolerance`.
-- Removing this area breaks: animation poses on pixel layers (they create an original), the
+- Removing this area breaks: the
   lock guard's and flare follower's `hr_xform` reads (they compile against the field).
 
 ## Removing it entirely
@@ -193,7 +191,7 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
    `canvas.rs` cursor, `layer_menu_ui.rs` row, `layer_props_ui.rs` call, Move box hooks
    (`options_bar.rs`, `drag_modes.rs`, `tool_options.rs`, `move_box.rs`, `preview.rs`), and
    `transform_tex.rs` if upstream reads by tile rows by then.
-3. Data: drop `Layer::hr_xform` (and fix `animation`, `locks`, `pixel-effects` readers). Keep
+3. Data: drop `Layer::hr_xform` (and fix `locks`, `pixel-effects` readers). Keep
    `LayerM.hr_xform` as an ignored optional field so old files still open, or drop it (serde
    ignores unknown fields).
 4. Check: `cargo check -p photocraft-doc -p photocraft-engine -p photocraft-format -p
@@ -257,8 +255,6 @@ it in `layer.pickAt` and the marquee; `layer.pickAt` also takes `tolerance` and 
 - 2026-12-12: a layer that loses its original says so in the status bar (colour mode, a change
   too large to write back).
 - 2026-12-25: rotate and Flip turn all selected layers as one, and shapes and text no longer creep
-  (UPSTREAM.md › Fixes from the full app test).
-- 2026-12-25: image Size, Rotate Canvas and Flip Canvas keep animated layers on their path
   (UPSTREAM.md › Fixes from the full app test).
 - 2026-12-25: the Transform panel shows an artboard's position and size (UPSTREAM.md › Fixes from
   the full app test).

@@ -192,7 +192,6 @@ fn layer_pixels_cmp(a: &Layer, b: &Layer, surf: SurfaceCmp) -> bool {
         hr_xform: _, // fork(transform): the original isn't drawn
         hr_shy: _,   // fork(layers-panel): panel-only (UPSTREAM.md › Shy layers)
         hr_variants: _, // fork(generative-fill): what shows is in `content`
-        hr_mask_frames: _, // fork(animation): the frame's mask is in `mask` (UPSTREAM.md › Animation mode)
     } = a;
     *id == b.id
         && *visible == b.visible
