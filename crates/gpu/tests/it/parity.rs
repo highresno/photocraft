@@ -3575,3 +3575,32 @@ fn sibling_compositors_have_independent_residency_and_configuration() {
     assert!(g.comp.resident_bytes() > 0);
     assert_ne!(g.comp.resident_budget(), sibling.resident_budget());
 }
+
+/// fork(live-effects): a rendered Adjustment Layer in every blend mode, on its own and clipped to a base,
+/// draws on the GPU like on the CPU. (Either used to send the whole canvas to the CPU.)
+#[test]
+fn rendered_adjustment_layers_in_every_mode_and_clipped_match_cpu() {
+    let Some(mut g) = gpu() else { return };
+    let effect = |blend: BlendMode, clipped: bool, with_mask: bool| {
+        let source = photocraft_doc::SmartSource::Embedded { file_name: photocraft_doc::hr_effect_layer::MARKER.into(), bytes: Default::default() };
+        let mut sm = photocraft_doc::SmartObject::new(source, photocraft_geom::Affine::IDENTITY, None);
+        // Its render: transparent in places and outside this box.
+        sm.cache = noise_layer("render", PixelFormat::RGBA8, Rect::new(2, 5, 58, 44), 9, 0.0).surface().cloned();
+        let mut l = Layer::new("fx", LayerContent::Smart(sm));
+        (l.blend, l.clipped, l.opacity) = (blend, clipped, 0.8);
+        l.mask = with_mask.then(|| mask(Rect::new(10, 10, 50, 40), 4, 0.6));
+        l
+    };
+    // Dissolve too: an Adjustment Layer mixes it like Normal.
+    for mode in BlendMode::layer_modes() {
+        for with_mask in [false, true] {
+            let mut d = base_doc(64, 48);
+            d.layers.push(effect(mode, false, with_mask));
+            check(&mut g, &d, &format!("Adjustment Layer {mode:?}, mask {with_mask}"));
+            let mut d = base_doc(64, 48);
+            d.layers.push(noise_layer("base", PixelFormat::RGBA8, Rect::new(8, 6, 50, 40), 3, 0.2));
+            d.layers.push(effect(mode, true, with_mask));
+            check(&mut g, &d, &format!("clipped Adjustment Layer {mode:?}, mask {with_mask}"));
+        }
+    }
+}

@@ -1059,11 +1059,19 @@ fn fs_lerp(in: VOut) -> @location(0) vec4<f32> {
         return vec4(clamp((a.rgb * a.a + (b.rgb * b.a - a.rgb * a.a) * k) / alpha, vec3(0.0), vec3(1.0)), alpha);
     }
     let k = op.opacity * mask_value(doc_px(p));
+    // fork(live-effects): compose::hr_effect_layer::replace, an Adjustment Layer's render in a blend mode.
+    var bc = b.rgb;
+    if (op.mode > 1 && a.a > 0.0) { bc = blend_rgb(op.mode, a.rgb, b.rgb); }
     let wa = a.a * (1.0 - k);
     let wb = b.a * k;
     let alpha = wa + wb;
+    if ((op.flags & F_GATE) != 0u) {
+        // Clipped to a base (compose::hr_effect_layer::composite_atop): the base keeps its shape.
+        if (k <= 0.0 || a.a <= 0.0 || alpha <= 0.0) { return a; }
+        return vec4((a.rgb * wa + bc * wb) / alpha, a.a);
+    }
     if (alpha <= 0.0) { return vec4(0.0); }
-    return vec4((a.rgb * wa + b.rgb * wb) / alpha, alpha);
+    return vec4((a.rgb * wa + bc * wb) / alpha, alpha);
 }
 
 // ---- Blend If (photocraft_doc::BlendRange, compose::blend_if_weight) ---------------------------

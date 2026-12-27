@@ -77,7 +77,10 @@ pub(crate) fn composite_atop(layer: &Layer, base: &mut Buffer, cx: &Ctx) {
         if k > 0.0 && p[3] > 0.0 {
             let alpha = p[3];
             let mixed = replace(*p, *s, k, layer.blend);
-            *p = [mixed[0], mixed[1], mixed[2], alpha];
+            // Nothing in the render here (its edge): the base keeps its colour, not black.
+            if mixed[3] > 0.0 {
+                *p = [mixed[0], mixed[1], mixed[2], alpha];
+            }
         }
     }
     recycle_mask(mv);

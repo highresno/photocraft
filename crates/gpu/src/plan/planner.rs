@@ -791,10 +791,19 @@ impl<'a> Planner<'a> {
     fn atop_any(&mut self, layer: &'a Layer, base: Slot) -> Result<Slot, Unsupported> {
         let opacity = layer.opacity * layer.drawn_fill();
         // fork(live-effects): an Adjustment Layer clipped to a base: its colour adjustments as a clipped
-        // adjustment; a rendered one on the CPU (compose::hr_effect_layer::composite_atop).
+        // adjustment, a rendered one as a mix that keeps the base's shape
+        // (compose::hr_effect_layer::composite_atop).
         if photocraft_doc::hr_effect_layer::is_effect_layer(layer) {
             let Some(adjs) = photocraft_doc::hr_effect_layer::pointwise(layer, self.cx.mode) else {
-                return Err(Unsupported(format!("Adjustment Layer `{}` clipped to a layer (composited on the CPU)", layer.name)));
+                let fx = self.content(layer)?;
+                let mut p = Pass::new(Kernel::Lerp, 0);
+                p.a = Some(base);
+                p.b = Some(fx);
+                p.mode = layer.blend;
+                p.opacity = opacity;
+                p.flags = F_GATE;
+                p.mask = self.mask_use(layer);
+                return Ok(self.emit(p));
             };
             let before = self.retain(base);
             let mut adjusted = base;
@@ -837,7 +846,7 @@ impl<'a> Planner<'a> {
 
     /// fork(live-effects): compose::hr_effect_layer::composite on the GPU: plain colour adjustments run
     /// here as adjustment layers do; a rendered stack replaces the picture below by a premultiplied
-    /// mix (Normal only; other modes composite on the CPU).
+    /// mix, in the layer's blend mode.
     fn hr_effect_layer(&mut self, layer: &'a Layer, clipped: Vec<&'a Layer>, backdrop: Slot, opacity: f32) -> Result<Slot, Unsupported> {
         let before = self.retain(backdrop);
         let mut out = match photocraft_doc::hr_effect_layer::pointwise(layer, self.cx.mode) {
@@ -857,11 +866,10 @@ impl<'a> Planner<'a> {
                 p.mask = self.mask_use(layer);
                 return Ok(self.emit(p));
             }
-            None if layer.blend == BlendMode::Normal => {
+            None => {
                 self.release(backdrop);
                 self.content(layer)?
             }
-            None => return Err(Unsupported(format!("Adjustment Layer `{}` in a blend mode (composited on the CPU)", layer.name))),
         };
         for c in clipped {
             out = self.atop(c, out)?;
@@ -869,6 +877,7 @@ impl<'a> Planner<'a> {
         let mut p = Pass::new(Kernel::Lerp, 0);
         p.a = Some(before);
         p.b = Some(out);
+        p.mode = layer.blend;
         p.opacity = opacity;
         p.mask = self.mask_use(layer);
         Ok(self.emit(p))
