@@ -35,10 +35,10 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Export video… | `anim.exportVideo` | `engine/src/cmd/hr_export_cmds.rs` | Render, Render Queue (aliases) |
 | Focus Mode | `window.hrFocusMode`, `Panels::hr_focus`, `hr_focus_windows` (per layout) | `panels/hr_focus_mode.rs`, docs/fork/panels.md | Tab key; search: Zen Mode, Hide UI |
 | Tool list | `hr_tool_list`, command `tools.hrToolList` | `tools/hr_tool_list.rs`, tools from `hr_vector_toolbar::every_tool` | Tool wheel, pie toolbar (removed 2026-12-17) |
-| Layouts (title bar), Window › Layouts | workspaces (`Preferences::workspaces`), `hr_layout_switcher`, `workspace_ui::hr_*` | `panels/hr_layout_switcher.rs`, `menus/workspace_ui.rs`, `hr_labels::submenu`, docs/fork/panels.md | Photoshop: Workspaces; Window › Workspace (until 2026-12-12) |
+| Layouts (tabs in the title bar), Window › Layouts | workspaces (`Preferences::workspaces`), `hr_layouts`, `hr_layout_tabs`, `workspace_ui::hr_*` | `panels/hr_layout_tabs.rs`, `menus/hr_layouts.rs`, `menus/workspace_ui.rs`, `hr_labels::submenu`, docs/fork/panels.md | Photoshop: Workspaces; Window › Workspace (until 2026-12-12) |
 | Default (layout) | `Essentials` preset, `window.workspace.essentials` | `menus/workspace_ui.rs` | Essentials (upstream) |
 | Save as New Layout…, Delete Layout…, Rename Layout…, Lock Layout, Reset to Default | `window.workspace.newWorkspace` / `deleteWorkspace` / `renameWorkspace` / `lockWorkspace` / `resetWorkspace` | names in `hr_labels.rs` FEATURES | New/Delete/Lock Workspace, Reset Workspace (upstream); Save Layout… (until 2026-12-12) |
-| Update button / Updates popover | `hr_update` | `crates/ui-egui/src/hr_update/` | Stable = `main`, Experimental = `experimental` |
+| Update button (bottom of the toolbar) / Updates popover | `hr_update` | `crates/ui-egui/src/hr_update/` | Stable = `main`, Experimental = `experimental` |
 | Search (Ctrl+Space) | command palette, `hr_palette`; extras `hr_search` | `dialogs/hr_palette.rs`, `hr_search.rs`, engine `cmd/hr_registry.rs` | lists every fork command |
 | Favorites, Recent (in Search) | `Preferences::dialogs["hr.search"]` (`favorites`, `recent`); `palette-recent` | `dialogs/hr_palette.rs` | star or Ctrl+D; docs/fork/search-names.md |
 | New Document tab | `hr_new_tab` | `canvas/tabs/hr_new_tab.rs` | New dialog |

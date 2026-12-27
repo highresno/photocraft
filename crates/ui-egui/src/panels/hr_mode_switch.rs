@@ -114,7 +114,7 @@ pub(crate) fn paint(p: &egui::Painter, t: &Tokens, sides: &[Rect; 2], pill: Rect
 /// The switch in the title bar; the pill slides to the side you pick.
 pub(crate) fn switch(app: &mut PhotocraftApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
-    let h = super::hr_layout_switcher::H;
+    let h = crate::widgets::bar::CONTROL_H;
     let now = mode(app);
     let w = widths(ui.ctx());
     let total = (w.iter().sum::<f32>() + 2.0 * INSET).min(SWITCH_W);

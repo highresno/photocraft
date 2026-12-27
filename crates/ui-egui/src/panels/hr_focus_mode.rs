@@ -64,6 +64,9 @@ pub(crate) struct Live {
     bar_actions: std::collections::BTreeMap<String, std::collections::BTreeMap<String, bool>>,
     bar_icons_only: bool,
     fx_blend_inline: bool,
+    // The layout tabs' order and the layouts' unsaved panels (UPSTREAM.md › Layout tabs).
+    layout_order: Vec<String>,
+    layout_live: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 impl Live {
@@ -76,6 +79,8 @@ impl Live {
             bar_actions: std::mem::take(&mut p.hr_task_bar_actions),
             bar_icons_only: p.hr_task_bar_icons_only,
             fx_blend_inline: p.hr_fx_blend_inline,
+            layout_order: std::mem::take(&mut p.hr_layout_order),
+            layout_live: std::mem::take(&mut p.hr_layout_live),
         }
     }
 
@@ -84,6 +89,7 @@ impl Live {
         (p.hr_focus, p.hr_focus_windows, p.hr_flyout_widths) = (self.focus, self.windows, self.flyouts);
         (p.hr_task_bar_actions, p.hr_task_bar_icons_only) = (self.bar_actions, self.bar_icons_only);
         p.hr_fx_blend_inline = self.fx_blend_inline; // fork(live-effects)
+        (p.hr_layout_order, p.hr_layout_live) = (self.layout_order, self.layout_live);
     }
 
     /// Leaves them out of a layout being saved (the `panels` object of a workspace).
@@ -93,6 +99,8 @@ impl Live {
         panels.remove("hr_task_bar_actions");
         panels.remove("hr_task_bar_icons_only");
         panels.remove("hr_fx_blend_inline");
+        panels.remove("hr_layout_order");
+        panels.remove("hr_layout_live");
     }
 }
 
@@ -229,7 +237,7 @@ pub fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui, t: f32, toolbar_shown: b
     let pointer = ctx.input(|i| i.pointer.hover_pos());
     let near_top = pointer.is_some_and(|p| outer.x_range().contains(p.x) && p.y <= outer.top() + 4.0);
     let over_bar = pointer.is_some_and(|p| p.y <= outer.top() + title_h + 8.0);
-    let reveal = !sliding && title_h > 0.0 && (near_top || (was_shown && (over_bar || egui::Popup::is_any_open(&ctx))));
+    let reveal = !sliding && title_h > 0.0 && (near_top || (was_shown && (over_bar || egui::Popup::is_any_open(&ctx) || crate::menu_nav::is_open(&ctx))));
     ctx.data_mut(|d| d.insert_temp(shown_id, reveal));
     let r = ctx.animate_bool_with_time(anim_id().with("title"), reveal, 0.15);
     let hidden = t * (1.0 - r);

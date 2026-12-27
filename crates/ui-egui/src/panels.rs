@@ -71,7 +71,7 @@ pub(crate) mod hr_layers_finder; // fork(layers-panel): UPSTREAM.md › Finder L
 pub(crate) mod hr_layer_stripes; // fork(layers-panel): UPSTREAM.md › Layer Stripes
 pub(crate) mod hr_layers_controls; // fork(layers-panel): UPSTREAM.md › Shy layers
 pub(crate) mod hr_props_blend; // fork(layers-panel): UPSTREAM.md › Layers panel header
-pub(crate) mod hr_layout_switcher; // fork(panels): UPSTREAM.md › Title bar: layout menu and update button
+pub(crate) mod hr_layout_tabs; // fork(panels): UPSTREAM.md › Layout tabs
 pub(crate) mod hr_stroke_panel; // fork(vector-panels): UPSTREAM.md › Stroke panel
 pub(crate) mod hr_trace_panel; // fork(image-trace): UPSTREAM.md › Image Trace panel
 pub(crate) mod hr_vector_fx_ui; // fork(vector-effects): UPSTREAM.md › Live Symmetry and Offset Path

@@ -93,6 +93,12 @@ pub struct Panels {
     /// Icon panel flyouts).
     #[serde(default)]
     pub hr_flyout_widths: std::collections::BTreeMap<String, f32>,
+    /// fork(panels): the layout tabs' order in the title bar, and each layout's panels as they were left
+    /// when they had moved since it was saved (UPSTREAM.md › Layout tabs).
+    #[serde(default)]
+    pub hr_layout_order: Vec<String>,
+    #[serde(default)]
+    pub hr_layout_live: std::collections::BTreeMap<String, serde_json::Value>,
     /// The right-hand panel dock. ⇧Tab hides and shows it, as in Photoshop (#1313).
     #[serde(default = "yes")]
     pub dock: bool,
@@ -173,6 +179,8 @@ impl Default for Panels {
             toolbar_double: false,
             toolbar_side: ToolbarSide::Start,
             hr_flyout_widths: Default::default(),
+            hr_layout_order: Vec::new(), // fork(panels)
+            hr_layout_live: Default::default(), // fork(panels)
             dock: true,
             hidden_by_tab: None,
             full_screen_chrome: false,

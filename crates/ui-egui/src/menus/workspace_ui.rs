@@ -126,7 +126,7 @@ fn fields(v: Value) -> Map<String, Value> {
     v.as_object().cloned().unwrap_or_default()
 }
 
-fn open(app: &mut PhotocraftApp, kind: &str, f: Value) -> Result<Value, String> {
+pub(super) fn open(app: &mut PhotocraftApp, kind: &str, f: Value) -> Result<Value, String> {
     app.ui.shell.dialog = Some((kind.to_string(), fields(f)));
     Ok(json!({"dialog": kind}))
 }
@@ -210,18 +210,8 @@ pub fn menu(app: &mut PhotocraftApp, id: &str, params: &Value) -> Option<Result<
     })
 }
 
-/// Window › Workspace › New Workspace…: save the panel layout (and optionally keyboard
-/// shortcuts, menus and toolbar) under a name, and make it current.
-fn new_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
-    let name = p.get("name").and_then(Value::as_str).map(str::trim).unwrap_or("").to_string();
-    if name.is_empty() {
-        return Err("a workspace needs a name".into());
-    }
-    // fork(panels): "Default" is the built-in layout's name here.
-    if PRESETS.contains(&name.as_str()) || (HR_LAYOUTS && name.eq_ignore_ascii_case(HR_DEFAULT_LABEL)) {
-        return Err(format!("\"{name}\" is a built-in workspace"));
-    }
-    let prefs = app.session.prefs().clone();
+/// The panels as they are now, as a saved workspace holds them.
+pub(super) fn panels_value(app: &PhotocraftApp) -> Value {
     let mut ws = json!({"panels": app.ui.panels, "dockTabs": app.ui.dock_tabs, "dock": app.ui.dock, "timelineOpen": app.ui.timeline.open, "docking": app.ui.docking, "dockingReturns": app.ui.docking_returns, "dockingCollapsed": app.ui.docking_collapsed});
     crate::dock::keep_newer(app, &mut ws);
     // The icon rail and menu bar flags belong to an embedding app's session, not to a saved
@@ -231,6 +221,22 @@ fn new_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
         panels.remove("menu_bar");
         crate::panels::hr_focus_mode::Live::strip(panels); // fork(panels)
     }
+    ws
+}
+
+/// Window › Workspace › New Workspace…: save the panel layout (and optionally keyboard
+/// shortcuts, menus and toolbar) under a name, and make it current.
+pub(super) fn new_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
+    let name = p.get("name").and_then(Value::as_str).map(str::trim).unwrap_or("").to_string();
+    if name.is_empty() {
+        return Err("a workspace needs a name".into());
+    }
+    // fork(panels): "Default" is the built-in layout's name here.
+    if PRESETS.contains(&name.as_str()) || (HR_LAYOUTS && name.eq_ignore_ascii_case(HR_DEFAULT_LABEL)) {
+        return Err(format!("\"{name}\" is a built-in workspace"));
+    }
+    let prefs = app.session.prefs().clone();
+    let mut ws = panels_value(app);
     if p.get("keyboardShortcuts").and_then(Value::as_bool) == Some(true) {
         ws["shortcuts"] = json!(prefs.shortcuts);
     }
@@ -244,6 +250,7 @@ fn new_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
     app.session.prefs.edit(|pr| pr.workspaces.insert(name.clone(), ws));
     let from = std::mem::replace(&mut app.ui.workspace, name.clone());
     crate::panels::hr_focus_mode::copy_profile(app, &from, &name); // fork(panels): a new layout starts with the Focus windows it was saved from
+    super::hr_layouts::saved(app, &from, &name); // fork(panels): its tab stands after the one it was saved from
     Ok(json!({"workspace": name, "replaced": replaced}))
 }
 
@@ -254,11 +261,7 @@ fn delete_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String>
     }
     // fork(panels): deleting the current layout goes back to Default.
     if HR_LAYOUTS && app.ui.workspace == name {
-        app.session.prefs.edit(|pr| pr.workspaces.remove(&name));
-        crate::panels::hr_focus_mode::forget_profile(app, &name);
-        app.ui.workspace = "Essentials".into();
-        crate::menus::apply_workspace(app);
-        return Ok(json!({"deleted": name}));
+        super::hr_layouts::switch(app, HR_DEFAULT_KEY);
     }
     // Like Photoshop, the current workspace can't be deleted.
     if app.ui.workspace == name {
@@ -266,6 +269,7 @@ fn delete_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String>
     }
     app.session.prefs.edit(|pr| pr.workspaces.remove(&name));
     crate::panels::hr_focus_mode::forget_profile(app, &name); // fork(panels): its Focus windows go too
+    super::hr_layouts::forget(app, &name); // fork(panels)
     Ok(json!({"deleted": name}))
 }
 
@@ -279,18 +283,23 @@ fn select_workspace(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String>
     if !app.session.prefs().workspaces.contains_key(&name) {
         return Err(format!("no workspace \"{name}\""));
     }
-    app.ui.workspace = name.clone();
-    apply_custom(app);
+    super::hr_layouts::switch(app, &name); // fork(panels): keeps the panels of the layout being left
     Ok(json!({"workspace": name}))
 }
 
 /// Apply the current workspace when it is a saved one. Returns false for the built-in presets.
 pub fn apply_custom(app: &mut PhotocraftApp) -> bool {
     let Some(ws) = app.session.prefs().workspaces.get(&app.ui.workspace).cloned() else { return false };
+    apply_value(app, &ws);
+    true
+}
+
+/// Put the panels as a workspace value holds them, with the shortcuts, menus and toolbar it carries.
+pub(super) fn apply_value(app: &mut PhotocraftApp, ws: &Value) {
     // Workspaces saved before the dock layout existed get the default heights.
     app.ui.dock = Default::default();
     let live = crate::panels::hr_focus_mode::Live::take(app); // fork(panels): Focus mode and flyout widths aren't part of a layout
-    crate::dock::apply(app, &ws);
+    crate::dock::apply(app, ws);
     live.put_back(app); // fork(panels)
     let (sc, menus, toolbar) = (ws.get("shortcuts").cloned(), ws.get("menus").cloned(), ws.get("toolbar").cloned());
     if sc.is_some() || menus.is_some() || toolbar.is_some() {
@@ -306,7 +315,6 @@ pub fn apply_custom(app: &mut PhotocraftApp) -> bool {
             }
         });
     }
-    true
 }
 
 /// Custom Pixel Aspect Ratio: `{name, ratio}` adds (or updates) and selects; `{delete: name}`
@@ -556,49 +564,11 @@ fn dialog(app: &mut PhotocraftApp, ctx: &egui::Context) {
 }
 
 // fork(panels): Magnus's layouts (docs/fork/panels.md). One Default layout (upstream's Essentials
-// preset) and his saved layouts; the title-bar switcher (`panels/hr_layout_switcher.rs`) runs its
-// actions through `hr_pick`. Upstream's other presets are hidden. `false` brings them back.
+// preset) and his saved layouts; the title bar's tabs (`panels/hr_layout_tabs.rs`) and their actions
+// (`hr_layouts.rs`). Upstream's other presets are hidden. `false` brings them back.
 pub const HR_LAYOUTS: bool = true;
 const HR_RENAME: &str = "window.workspace.renameWorkspace";
 const HR_DEFAULT_LABEL: &str = "Default";
-const HR_ACTION: char = '\u{1}';
-
-/// Runs the switcher's pick: an action, or a layout to switch to.
-pub fn hr_pick(app: &mut PhotocraftApp, key: String) {
-    let Some(action) = key.strip_prefix(HR_ACTION) else {
-        app.ui.workspace = key;
-        crate::menus::apply_workspace(app);
-        return;
-    };
-    let custom = app.session.prefs().workspaces.contains_key(&app.ui.workspace).then(|| app.ui.workspace.clone());
-    let result = match action {
-        "new" => open(app, "newWorkspace", json!({"name": "", "keyboardShortcuts": false, "menus": false, "toolbar": false})),
-        "update" => match custom {
-            Some(name) => hr_update_layout(app, &name),
-            None => Err("Default can't be changed; save the panels as a new layout instead".into()),
-        },
-        "revert" => {
-            crate::menus::apply_workspace(app);
-            Ok(Value::Null)
-        }
-        "rename" => {
-            let name = hr_current_or_first(app);
-            open(app, "renameWorkspace", json!({"name": name, "newName": name}))
-        }
-        "delete" => {
-            let name = hr_current_or_first(app);
-            open(app, "deleteWorkspace", json!({"name": name}))
-        }
-        _ => {
-            app.ui.workspace = "Essentials".into();
-            crate::menus::apply_workspace(app);
-            Ok(Value::Null)
-        }
-    };
-    if let Err(e) = result {
-        app.ui.status = e;
-    }
-}
 
 /// The current layout when it is a saved one, else the first saved layout.
 fn hr_current_or_first(app: &PhotocraftApp) -> String {
@@ -616,7 +586,7 @@ pub fn hr_known_workspace(app: &mut PhotocraftApp) {
     }
 }
 
-fn hr_rename(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
+pub(super) fn hr_rename(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
     let name = p.get("name").and_then(Value::as_str).ok_or("pass `name`")?.to_string();
     let new_name = p.get("newName").and_then(Value::as_str).map(str::trim).unwrap_or("").to_string();
     if new_name.is_empty() {
@@ -638,13 +608,8 @@ fn hr_rename(app: &mut PhotocraftApp, p: &Value) -> Result<Value, String> {
         app.ui.workspace = new_name.clone();
     }
     crate::panels::hr_focus_mode::rename_profile(app, &name, &new_name);
+    super::hr_layouts::renamed(app, &name, &new_name);
     Ok(json!({"renamed": name, "to": new_name}))
-}
-
-/// fork(panels): a switcher key for a layout action (`new`, `update`, `revert`, `rename`, `delete`,
-/// `reset`), for [`hr_pick`].
-pub fn hr_action_key(action: &str) -> String {
-    format!("{HR_ACTION}{action}")
 }
 
 /// fork(panels): the Default layout's key and label.
@@ -653,7 +618,7 @@ pub const HR_DEFAULT_NAME: &str = HR_DEFAULT_LABEL;
 
 /// fork(panels): Save Changes to the current saved layout: the panels as they are now, keeping the
 /// keyboard shortcuts, menus and toolbar the layout already carried.
-fn hr_update_layout(app: &mut PhotocraftApp, name: &str) -> Result<Value, String> {
+pub(super) fn hr_update_layout(app: &mut PhotocraftApp, name: &str) -> Result<Value, String> {
     let saved = app.session.prefs().workspaces.get(name).cloned().unwrap_or_default();
     let has = |k: &str| saved.get(k).is_some();
     new_workspace(app, &json!({"name": name, "keyboardShortcuts": has("shortcuts"), "menus": has("menus"), "toolbar": has("toolbar")}))

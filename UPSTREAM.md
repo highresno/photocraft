@@ -40,6 +40,26 @@ asks for a round.
 
 ## Local changes
 
+### Layout tabs (since 2026-12-27)
+- Area: [docs/fork/panels.md](docs/fork/panels.md)
+- What: the layouts stand side by side at the far end of the title bar, one click each (it replaces
+  the layout switcher and its menu with pictures). As in Magnus's Create app: the current one is
+  accent on an accent tint; drag a tab sideways to reorder; double-click to rename it in place;
+  right-click for Save Changes to "name", Revert to Saved, Save as New Layout… (makes "name copy" and
+  asks for its name in place), Rename…, Delete… (Default: Reset to Default, Save as New Layout…). A
+  layout whose panels moved keeps them unsaved when another is picked, and gets them back on return,
+  also after a restart. Tabs that don't fit go into a » menu; beside the tool options they take at
+  most 45 % of the bar.
+- Differs from Create: Delete… asks first (a deleted layout can't be brought back).
+- Why: Magnus wants to reach another layout in one click.
+- Files: `crates/ui-egui/src/panels/hr_layout_tabs.rs` (new, look and gestures), `menus/hr_layouts.rs`
+  (new: order, switching, unsaved panels), `menus/workspace_ui.rs` (`panels_value`, `apply_value`
+  split out; its commands tell `hr_layouts`), `menus/invoke.rs` (Default, Reset to Default),
+  `state.rs` (`Panels::hr_layout_order`, `hr_layout_live`), `panels/hr_focus_mode.rs` (`Live` keeps
+  them out of saved layouts), `panels/title_bar.rs`. `panels/hr_layout_switcher.rs` is gone.
+- On sync: keep our end of the title bar. Every way to another layout goes through
+  `hr_layouts::switch`.
+
 ### Update button in the toolbar (since 2026-12-27)
 - Area: [docs/fork/updater.md](docs/fork/updater.md)
 - What: the round update button stands at the very bottom of the toolbar and keeps its place when the
@@ -3417,7 +3437,7 @@ the same commit. Format:
   removes the rail itself, drop the `rail = false` line.
 
 ### Layouts: one Default plus my own (since 2026-12-04)
-- What: the workspace switcher in the title bar (was "Essentials") is a layout switcher: one
+- What (the switcher itself is now tabs, see "Layout tabs"): the workspace switcher in the title bar (was "Essentials") is a layout switcher: one
   **Default** layout (upstream's Essentials preset: Color, Properties, Layers), Magnus's saved
   layouts, then Save Layout…, Rename Layout…, Delete Layout… and Reset to Default. Upstream's
   other presets (Photography, Painting, Pixel Art, Graphic and Web, Motion) are hidden there and
@@ -3895,29 +3915,6 @@ the same commit. Format:
   it, give `hr_move_live` its own flag. Upstream tests that expect a closed box, Layer target or
   no deselect on empty canvas will fail: update them to our behaviour.
 
-### Title bar: layout menu and update button (since 2026-12-05)
-
-- Area: [docs/fork/shell.md](docs/fork/shell.md)
-- What: the right end of the title bar reads, from the window controls inwards: the **update
-  button**, then the **layout switcher**. Both are 26 pt tall like the options bar (the update
-  button's progress ring now runs on its own edge, inside the 26 pt). The **search button is
-  gone** (Ctrl+Space opens Search; Edit › Search still lists it). The layout switcher is a compact
-  control (layout icon, name, chevron, an accent dot when the panels moved since the layout was
-  saved) whose menu lists Default and each saved layout with a small picture of its panels, which
-  panels it holds, a check on the active one and an "Edited" mark, then Save Changes to "name",
-  Revert to Saved (or Reset Default), Save as New Layout…, Rename… and Delete….
-- Why: Magnus found the update button too big, the search button redundant, and the plain
-  layout dropdown unloved.
-- Files: `crates/ui-egui/src/panels/hr_layout_switcher.rs` (new), `// fork:` lines in
-  `panels/title_bar.rs` (order, no search), `panels.rs` (module), `hr_update/mod.rs` (`button`),
-  `menus/workspace_ui.rs` (`hr_pick` actions `new`/`update`/`revert`, `hr_action_key`,
-  `HR_DEFAULT_*`, `hr_update_layout`), `panels/panel_docking.rs` (`hr_label`).
-- Area: [docs/fork/panels.md](docs/fork/panels.md)
-- On sync: if upstream changes the title bar's control group, keep our order and leave search
-  out. The pictures read craft-ui's docking `Layout`/`Node`; if those change shape, adapt
-  `paint_thumb` (a match arm per node kind, `_` draws a plain panel).
-- Area: [docs/fork/updater.md](docs/fork/updater.md) (update button)
-
 ### Tool icon cursors (since 2026-12-05)
 
 - What: on the canvas every tool without its own pointer shows a small modern arrow (rounded
@@ -4115,7 +4112,7 @@ the same commit. Format:
 - Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Pixel / Vector toolbar switch (since 2026-12-05)
-- What: a two-part switch (Pixel | Vector) in the title bar, left of the layout switcher. Vector
+- What: a two-part switch (Pixel | Vector) in the title bar, left of the layout tabs. Vector
   swaps the whole toolbar for a fixed vector-focused set (selection, pen, type, shapes, line,
   eyedropper, artboard, view tools); Pixel is upstream's toolbar. Only the tools change: panels,
   workspace and layout stay. Each side remembers its last tool. Kept in the tool options

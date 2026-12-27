@@ -1239,7 +1239,7 @@ fn fillers(layout: &Layout<String>) -> std::collections::HashSet<String> {
 }
 
 /// fork(panels): a dock panel's body and title outside the dock, for Focus mode's floating
-/// windows and the title-bar layout menu (docs/fork/panels.md).
+/// windows and the layouts (docs/fork/panels.md).
 pub(crate) fn hr_panel_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: &str) {
     body(app, ui, id);
 }

@@ -253,11 +253,17 @@ fn invoke_shell_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
     if let Some(alias) = panel_alias(id) {
         return Some(invoke(app, ctx, alias, params.clone()));
     }
+    // fork(panels): the Default layout, and back to how it came (UPSTREAM.md › Layout tabs).
+    if crate::workspace_ui::HR_LAYOUTS && matches!(id, "window.workspace.essentials" | "window.workspace.resetWorkspace") {
+        super::hr_layouts::switch(app, crate::workspace_ui::HR_DEFAULT_KEY);
+        if id == "window.workspace.resetWorkspace" {
+            super::hr_layouts::revert(app);
+        }
+        return Some(Ok(json!({"workspace": app.ui.workspace})));
+    }
     if let Some(ws) = workspace_name(id) {
         // Reset re-applies the current workspace; Essentials is the default layout.
         match (ws, id) {
-            // fork(panels): Reset to Default always goes back to the Default layout (UPSTREAM.md › Layouts).
-            (_, "window.workspace.resetWorkspace") if crate::workspace_ui::HR_LAYOUTS => app.ui.workspace = "Essentials".into(),
             (_, "window.workspace.resetWorkspace") => {}
             ("", _) => app.ui.workspace = "Essentials".into(),
             (name, _) => app.ui.workspace = name.into(),

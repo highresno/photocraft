@@ -10,6 +10,7 @@ mod hr_effects_layout; // fork(live-effects): UPSTREAM.md › Effects menu layou
 pub(crate) mod hr_adjust_menu; // fork(live-effects): UPSTREAM.md › Adjustments are live effects
 pub(crate) mod hr_effects_tabs; // fork(live-effects): UPSTREAM.md › Effects menu tabs
 pub mod enable_rules;
+pub(crate) mod hr_layouts; // fork(panels): UPSTREAM.md › Layout tabs
 mod invoke;
 mod items;
 pub mod menu_keys;
