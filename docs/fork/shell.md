@@ -14,10 +14,11 @@ Slug: `shell` · Code tag: `fork(shell)` · Last reviewed: 2026-12-12
 - **Compact window buttons.** Windows minimize / maximize / close sit in 34 pt slots with a
   rounded 28 x 26 pt hover face (close turns red) and 9 pt glyphs; the whole slot still takes the
   click. (Compact window buttons)
-- **Title bar order.** From the window controls inwards: update button, then the Pixel / Vector
-  switch and layout switcher. No search button (Ctrl+Space), no theme toggle. The pieces belong to
-  `updater`, `toolbar` and `panels`; this area owns only the order. (Title bar: layout menu and
-  update button)
+- **Title bar order.** From the start: the app icon with the menus, the Pixel / Vector switch, the
+  tool options, the layout tabs, the window controls (before them the update button while no
+  toolbar shows it). No search button (Ctrl+Space), no theme toggle. The pieces belong to
+  `menus-prompts`, `toolbar`, `panels` and `updater`; this area owns only the order. (Menus in the
+  app icon, Layout tabs, Update button in the toolbar)
 - **Home.** No side rail or heading: the app icon and name centred on top, then the New Document
   presets and Preset Details with Create, fixed at the top; only Recent (or the first-run drop
   area) scrolls, with its scrollbar at the window edge and the wheel working anywhere on Home.
@@ -126,7 +127,7 @@ Slug: `shell` · Code tag: `fork(shell)` · Last reviewed: 2026-12-12
 
 ## Depends on / used by
 
-- Uses: `updater` (update button, app name, icon), `panels` (layout switcher, docking),
+- Uses: `updater` (update button, app name, icon), `panels` (layout tabs, docking), `menus-prompts` (app icon menu),
   `toolbar` (Pixel / Vector switch, tool options in the title bar), `locks` (locked Background),
   `artboards` (artboard documents build their own Background), `colour` (compact picker for the
   custom background colour), `menus-prompts` (save prompt when closing a tab from the strip).

@@ -36,6 +36,9 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
   Reset bar actions. It steps aside while the pointer is pressed on the canvas, and hides during
   a transform, under a dialog and with the Crop/Frame tools (their own bars). View › Contextual
   Task Bar turns it off. UPSTREAM.md › Contextual task bar.
+- **Menus in the app icon.** A click on the icon at the start of the title bar opens File … Help in a
+  column; the row under the pointer opens its menu beside it. A second click, a click elsewhere or
+  Escape closes it. Alt+letter and F10 work, ↑ ↓ → ← move. UPSTREAM.md › Menus in the app icon.
 - **Alt never touches the menu bar.** Alt alone (tap or hold) or Alt as a modifier (Alt+wheel
   zoom) neither focuses File nor underlines letters. F10 and Alt+letter still work. UPSTREAM.md ›
   Alt never touches the menu bar.
@@ -101,6 +104,8 @@ Slug: `menus-prompts` · Code tag: `fork(menus-prompts)` · Last reviewed: 2026-
 ## Files
 
 - **Own files** (delete on removal):
+  - `crates/ui-egui/src/menus/hr_app_menu.rs` - the app icon's menu: icon, column, hover, closing. The
+    menus in it are `menus/bar.rs` `menus`; keys in `menu_nav.rs` (`Nav::column`) and `menu_keys.rs`.
   - `crates/ui-egui/src/dialogs/hr_menu_prompt.rs` - the shared menu-card look and `card`.
   - `crates/ui-egui/src/dialogs/hr_card_prompt.rs` - which upstream dialogs become cards, and their rows.
   - `crates/ui-egui/src/dialogs/discard_ui/hr_popover.rs` - the save prompt's rows and keys.

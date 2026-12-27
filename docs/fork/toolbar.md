@@ -4,7 +4,7 @@ Slug: `toolbar` · Code tag: `fork(toolbar)` · Last reviewed: 2026-12-12
 
 ## What Magnus sees
 
-- **Pixel / Vector switch.** A capsule in the title bar (left of the layout switcher; Animation is
+- **Pixel / Vector switch.** A capsule in the title bar (right after the app icon; Animation is
   its third side, see the `animation` area). Vector swaps only the
   toolbar for a fixed vector set (selection, pen, pencil, type, shapes, Shape Builder, cutters,
   rotate/reflect/scale/shear, samplers, artboard, view tools); panels and layout stay. Each side
@@ -38,7 +38,7 @@ Slug: `toolbar` · Code tag: `fork(toolbar)` · Last reviewed: 2026-12-12
   (A tool key always picks the main tool, Tool letters follow the toolbar)
 - **Mouse 4 / 5.** Next / Previous Tool in Group (Keyboard Shortcuts › Tools); Mouse 4 is Next by
   default, and any command can take Mouse 4/5 with modifiers. (Cycle tools with mouse buttons)
-- **Tool options in the title bar.** After the Help menu, up to the mode switch; scroll sideways
+- **Tool options in the title bar.** After the mode switch, up to the layout tabs; scroll sideways
   when they don't fit; no help texts, no tool icon or Reset Tool menu at the start. Every control
   uses one set of metrics (26 pt tall, fields 60/80 wide, 8/5 pt gaps, 18 pt separators). The
   separate row comes back when the menu bar is hidden. (Tool options in the title bar, Options bar
@@ -118,7 +118,7 @@ arrow bitmap and the fading icon box; `has_box` lists the tools that get it; `ca
 
 - **Own files** (delete on removal):
   - `crates/ui-egui/src/panels/hr_vector_toolbar.rs` - Vector set, shown slots, mode switching,
-    `follow_mode`, `cap_centred_y` (text helper also used by `hr_anim` and the layout switcher).
+    `follow_mode`, `cap_centred_y` (text helper also used by `hr_anim` and the layout tabs).
   - `crates/ui-egui/src/tools/hr_tool_list.rs` - the tool list (Q).
   - `crates/ui-egui/src/input/hr_tool_cycle.rs` - Next/Previous in Group, mouse buttons.
   - `crates/ui-egui/src/input/hr_tool_flash.rs` - slot flash, `shown_of`.

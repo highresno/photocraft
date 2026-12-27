@@ -595,11 +595,11 @@ fn native_cut_without_type_edit_keeps_pixel_clipboard_behavior() {
     assert!(app.ui.text_edit.is_none());
 }
 
-/// With the Mac menu bar the title bar draws no menu titles: each title shows once fewer.
+/// fork(menus-prompts): the menus are in the app icon; with the Mac menu bar it is only the mark.
 #[test]
 fn the_title_bar_hides_its_menus_with_the_mac_menu_bar() {
     use egui_kittest::{Harness, kittest::Queryable};
-    let counts = |native: bool| -> Vec<usize> {
+    let icon_menu = |native: bool| -> bool {
         let mut h = Harness::builder().with_size(egui::vec2(1440.0, 900.0)).with_max_steps(64).build_eframe(move |cc| {
             PhotocraftApp::setup_context(&cc.egui_ctx, Default::default());
             let mut app = app(true);
@@ -609,12 +609,9 @@ fn the_title_bar_hides_its_menus_with_the_mac_menu_bar() {
             app
         });
         h.run_steps(4);
-        crate::menus::TOP_MENUS.iter().map(|t| h.query_all_by_label(crate::hr_labels::top_menu(t)).count()).collect()
+        h.query_by_label("Menu").is_some()
     };
-    let (in_window, native) = (counts(false), counts(true));
-    for (i, title) in crate::menus::TOP_MENUS.iter().enumerate() {
-        assert_eq!(native[i] + 1, in_window[i], "{title}: {} in-window, {} with the Mac menu bar", in_window[i], native[i]);
-    }
+    assert!(icon_menu(false) && !icon_menu(true));
 }
 
 #[test]

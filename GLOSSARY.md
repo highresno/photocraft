@@ -38,6 +38,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Layouts (tabs in the title bar), Window › Layouts | workspaces (`Preferences::workspaces`), `hr_layouts`, `hr_layout_tabs`, `workspace_ui::hr_*` | `panels/hr_layout_tabs.rs`, `menus/hr_layouts.rs`, `menus/workspace_ui.rs`, `hr_labels::submenu`, docs/fork/panels.md | Photoshop: Workspaces; Window › Workspace (until 2026-12-12) |
 | Default (layout) | `Essentials` preset, `window.workspace.essentials` | `menus/workspace_ui.rs` | Essentials (upstream) |
 | Save as New Layout…, Delete Layout…, Rename Layout…, Lock Layout, Reset to Default | `window.workspace.newWorkspace` / `deleteWorkspace` / `renameWorkspace` / `lockWorkspace` / `resetWorkspace` | names in `hr_labels.rs` FEATURES | New/Delete/Lock Workspace, Reset Workspace (upstream); Save Layout… (until 2026-12-12) |
+| Menu (the app icon, File … Help) | `hr_app_menu`, `menus::app_menu`; upstream's `menu_bar` | `menus/hr_app_menu.rs`, `menus/bar.rs`, docs/fork/menus-prompts.md | menu bar (until 2026-12-27) |
 | Update button (bottom of the toolbar) / Updates popover | `hr_update` | `crates/ui-egui/src/hr_update/` | Stable = `main`, Experimental = `experimental` |
 | Search (Ctrl+Space) | command palette, `hr_palette`; extras `hr_search` | `dialogs/hr_palette.rs`, `hr_search.rs`, engine `cmd/hr_registry.rs` | lists every fork command |
 | Favorites, Recent (in Search) | `Preferences::dialogs["hr.search"]` (`favorites`, `recent`); `palette-recent` | `dialogs/hr_palette.rs` | star or Ctrl+D; docs/fork/search-names.md |

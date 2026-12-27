@@ -250,7 +250,7 @@ mod title_tests {
     }
 
     #[test]
-    fn system_mode_hides_the_mark_and_the_centred_title() {
+    fn the_icon_shows_and_no_centred_title_does_in_either_mode() {
         for custom in [true, false] {
             let mut app = app(custom);
             open_named(&mut app, "foo.psd");
@@ -265,7 +265,8 @@ mod title_tests {
             }
             let system = system_title_bar(&app);
             assert_eq!(system, !custom && !cfg!(target_os = "macos"));
-            assert_eq!(crate::brand::mark_rect(&ctx).is_some(), !system, "mark in system mode (custom={custom})");
+            // fork(menus-prompts): the icon holds the menus, so it shows in both modes (UPSTREAM.md › Menus in the app icon).
+            assert!(crate::brand::mark_rect(&ctx).is_some(), "icon (custom={custom})");
             // fork(toolbar): no centred document title in either mode; the tab names the file
             // (UPSTREAM.md › Tool options in the title bar).
             assert!(!texts.iter().any(|t| t.contains("foo.psd")), "no centred title (custom={custom}): {texts:?}");
@@ -1610,12 +1611,12 @@ mod embedding_tests {
 
         let h = whole_app(true, true);
         assert!(rail_drawn(&h) && drawn(&h, "title_bar"));
-        assert!(h.query_by_label("File").is_some());
+        assert!(h.query_by_label("Menu").is_some()); // fork(menus-prompts): the app icon holds the menus
 
         let h = whole_app(false, false);
         assert!(!rail_drawn(&h), "the icon rail is drawn");
         assert!(!drawn(&h, "title_bar"), "the title bar is drawn");
-        assert!(h.query_by_label("File").is_none(), "the menus are drawn");
+        assert!(h.query_by_label("Menu").is_none(), "the menus are drawn");
         assert!(crate::panel_docking::last_bodies(&h.ctx).iter().any(|(id, _)| id == "layers"), "the dock itself stays");
     }
 

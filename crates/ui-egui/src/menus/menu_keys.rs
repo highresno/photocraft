@@ -529,13 +529,16 @@ impl Keys {
         }
         let Some(focus) = self.focus else { return };
         let press = |k: Key| consume(Modifiers::NONE, k);
+        let (next, previous, enter) =
+            if nav.column { (Key::ArrowDown, Key::ArrowUp, Key::ArrowRight) } else { (Key::ArrowRight, Key::ArrowLeft, Key::ArrowDown) };
         if press(Key::Escape) {
             self.focus = None;
-        } else if press(Key::ArrowRight) {
+        // fork(menus-prompts): the app icon's column steps with ↓ / ↑ and opens with →.
+        } else if press(next) {
             self.focus = Some((focus + 1) % n);
-        } else if press(Key::ArrowLeft) {
+        } else if press(previous) {
             self.focus = Some((focus + n - 1) % n);
-        } else if press(Key::ArrowDown) || press(Key::Enter) {
+        } else if press(enter) || press(Key::Enter) {
             open_top(focus, self);
         } else if events.iter().any(|e| matches!(e, Event::Key { key: Key::Space, pressed: true, .. })) {
             // Space is the Hand tool, and on Windows it opens the window menu there, never File:

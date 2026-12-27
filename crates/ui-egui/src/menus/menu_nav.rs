@@ -26,7 +26,7 @@ const SPEED: f32 = 600.0;
 const AIM_SLACK: f32 = 24.0;
 /// How long the pointer may rest on another row, heading for an open submenu, before that row
 /// takes over (macOS waits about as long).
-const AIM_REST: f32 = 0.3;
+pub(crate) const AIM_REST: f32 = 0.3;
 
 /// The pointer heading for the open submenu of a row (#1218).
 #[derive(Clone, Debug)]
@@ -90,6 +90,10 @@ pub struct Nav {
     /// A held submenu of this level let go: the row under the pointer takes the highlight even
     /// if the pointer rests.
     follow: Option<usize>,
+    /// fork(menus-prompts): the menus hang from the app icon's column (UPSTREAM.md › Menus in the app
+    /// icon): ← in a top-level menu goes back to the column ([`Self::back`]), → on a command stays.
+    pub(crate) column: bool,
+    pub(crate) back: bool,
 }
 
 fn nav_id() -> Id {
@@ -115,6 +119,7 @@ pub fn close(ctx: &egui::Context) {
         d.remove::<u64>(open_id());
         d.remove::<Nav>(nav_id());
     });
+    crate::menus::hr_app_menu::close(ctx); // fork(menus-prompts)
 }
 
 impl Nav {
@@ -374,6 +379,7 @@ impl Nav {
         } else if press(Key::ArrowRight) {
             match current {
                 Some(Row { widget, enabled: true, command: None, .. }) => self.open_sub(ctx, level, widget),
+                _ if self.column => {} // fork(menus-prompts)
                 _ => switch(1),
             }
         } else if press(Key::ArrowLeft) {
@@ -383,6 +389,8 @@ impl Nav {
                 }
                 self.hi.truncate(level);
                 self.level = level - 1;
+            } else if self.column {
+                self.back = true; // fork(menus-prompts)
             } else {
                 switch(tops.len() - 1);
             }
@@ -425,7 +433,7 @@ impl Nav {
 /// Is the pointer at `p`, having left a submenu's row at `from`, heading for the submenu at
 /// `target`? It is while it stays inside the triangle from `from` to the submenu's near edge
 /// (with [`AIM_SLACK`] above and below), as macOS menus judge it.
-fn heading(from: Pos2, p: Pos2, target: Rect) -> bool {
+pub(crate) fn heading(from: Pos2, p: Pos2, target: Rect) -> bool {
     if !target.is_positive() {
         return false;
     }

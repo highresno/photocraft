@@ -162,30 +162,19 @@ fn craft_font_covers(letter: char) -> bool {
     photocraft_text::craft_fonts::CRAFT_FONTS.iter().any(|f| !f.bytes.is_empty() && scripts::covering_face(f.bytes, letter).is_some())
 }
 
+/// fork(menus-prompts): the menus open from the app icon at the reading start, towards the reading end.
 #[test]
-fn arrow_keys_step_through_the_menu_bar_in_screen_order() {
+fn the_app_icon_s_menus_open_towards_the_reading_end() {
     let _lang = i18n::language_scope(Lang::EN);
-    for (dir, towards_edit) in [(Dir::Ltr, egui::Key::ArrowRight), (Dir::Rtl, egui::Key::ArrowLeft)] {
+    for dir in [Dir::Ltr, Dir::Rtl] {
         let _dir = direction_scope(dir);
         let mut h = harness();
-        h.get_by_label("File").click();
+        h.get_by_label("Menu").click();
         h.run_steps(4);
-        assert!(h.query_by_label_contains("Undo").is_none(), "File is open, not Edit");
-        // Edit is File's neighbour on screen: to its right, or to its left in a right-to-left UI.
-        h.key_press(towards_edit);
+        let edit = h.get_by_label("Edit").rect();
+        h.hover_at(edit.center());
         h.run_steps(4);
-        assert!(h.query_by_label_contains("Undo").is_some(), "{dir:?}: {towards_edit:?} opens Edit");
+        let undo = h.get_by_label_contains("Undo").rect();
+        assert_eq!(undo.center().x > edit.center().x, dir == Dir::Ltr, "{dir:?}: {undo:?} beside {edit:?}");
     }
-}
-
-#[test]
-fn menus_open_under_the_title_s_reading_start_edge() {
-    let _lang = i18n::language_scope(Lang::EN);
-    let _dir = direction_scope(Dir::Rtl);
-    let mut h = harness();
-    let edit = h.get_by_label("Edit").rect();
-    h.get_by_label("Edit").click();
-    h.run_steps(4);
-    let undo = h.get_by_label_contains("Undo").rect();
-    assert!(undo.right() <= edit.right() + 1.0 && undo.right() > edit.right() - 40.0, "the menu hangs left from Edit's right edge: {undo:?} {edit:?}");
 }

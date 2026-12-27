@@ -2,11 +2,10 @@ use super::{PhotocraftApp, Sense, Tokens, icons, vec2, widgets};
 
 // ----------------------------------------------------------------------------- title bar
 
-/// The app's top bar: brand mark, menus, the document title and the workspace controls. With
+/// The app's top bar: the app icon with the menus, the mode switch, the tool options and the layouts. With
 /// [`PhotocraftApp::custom_titlebar`] (Windows and Linux) it is also the window's title bar, as in
 /// Photoshop on Windows: the caption buttons take its ends (`titlebar`). With the system
-/// title bar (Windows and Linux, `system_title_bar`) the OS draws its own icon and title, so the
-/// in-app bar shows menus and workspace controls only: no brand mark, no centred title.
+/// title bar (Windows and Linux, `system_title_bar`) the OS draws its own title and buttons above it.
 pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     let custom = app.custom_titlebar;
@@ -55,21 +54,22 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 if lead > 0.0 {
                     ui.add_space(lead + 4.0);
                 }
-                if !system {
-                    let side = if t.pro { 18.0 } else { 20.0 };
-                    let (mark, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
+                // fork(menus-prompts): the app icon holds the menus, as in Create (UPSTREAM.md › Menus in the
+                // app icon). With the macOS menu bar the menus are at the top of the screen instead
+                // and the icon is only the mark.
+                if app.services.native_menu.is_none() {
+                    crate::menus::app_menu(app, ui);
+                } else if !system {
+                    let (mark, _) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::hover());
                     crate::brand::paint_mark(ui, mark);
-                    ui.add_space(6.0);
                 }
-                // With the macOS menu bar the menus are at the top of the screen instead. Either way
-                // this is the menus' inner edge, facing the title.
-                let menus_end = if app.services.native_menu.is_some() {
-                    if rtl { ui.cursor().right() } else { ui.cursor().left() }
-                } else {
-                    crate::menus::menu_bar(app, ui)
-                };
-                // The menu bar takes the whole row, so the far-end group gets its own rect: from
-                // the menus to the bar's end, or to the caption buttons.
+                // fork(toolbar): then the Pixel / Vector switch (UPSTREAM.md › Pixel / Vector toolbar switch).
+                ui.add_space(4.0);
+                crate::panels::hr_mode_switch::switch(app, ui);
+                // The inner edge of what is drawn so far, facing the tool options.
+                let menus_end = if rtl { ui.min_rect().left() } else { ui.min_rect().right() };
+                // The far-end group gets its own rect: from there to the bar's end, or to the caption
+                // buttons.
                 let group = if rtl {
                     let left_edge = if caption_left > 0.0 { full.left() + caption_left + 4.0 } else { full.left() };
                     egui::Rect::from_min_max(egui::pos2(left_edge, full.top()), egui::pos2((menus_end - TITLE_GAP).max(left_edge), full.bottom()))
@@ -82,8 +82,8 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                     let ui = &mut group_ui;
                     ui.spacing_mut().item_spacing.x = 6.0;
                     // fork(shell, panels, updater): from the window controls inwards: the update button when no
-                    // toolbar shows it, then the layouts. No search button (Ctrl+Space opens
-                    // Search) and no theme toggle (one fixed theme).
+                    // toolbar shows it, then the layout tabs. No search button (Ctrl+Space opens
+                    // Search) and no theme toggle (one fixed theme). UPSTREAM.md › Layout tabs.
                     #[cfg(not(target_arch = "wasm32"))]
                     crate::hr_update::button_in_title_bar(app, ui);
                     let (theme_icon, appearance_label) = match app.session.prefs().interface.appearance_mode {
@@ -100,11 +100,13 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                         button.context_menu(|ui| crate::prefs_ui::appearance_context_menu(app, ui));
                     }
                     if crate::workspace_ui::HR_LAYOUTS {
-                        // fork(toolbar): the Pixel / Vector switch sits left of the layout tabs.
+                        // The tabs take what they need, up to a share of the bar while the tool
+                        // options want the rest; without those, some of the bar stays free to drag.
                         use crate::panels::hr_layout_tabs as tabs;
-                        let room = ui.available_width() - crate::panels::hr_mode_switch::SWITCH_W - 12.0;
-                        tabs::tabs(app, ui, tabs::natural_width(app, ui).min(room));
-                        crate::panels::hr_mode_switch::switch(app, ui);
+                        let options = app.ui.panels.options_bar && !app.home_screen_up();
+                        let avail = ui.available_width();
+                        let most = if options { avail * TABS_SHARE } else { avail - DRAG_ROOM };
+                        tabs::tabs(app, ui, tabs::natural_width(app, ui).min(most.max(tabs::MIN_W)).min(avail));
                     } else {
                         let mut ws = app.ui.workspace.clone();
                         let options = crate::workspace_ui::switcher_options(app);
@@ -127,7 +129,7 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             if app.ui.panels.options_bar && !app.home_screen_up() {
                 let (l, r) = (free.0 + TITLE_GAP, free.1 - TITLE_GAP);
                 if r - l > 40.0 {
-                    // A thin divider between Help and the tool options.
+                    // A thin divider between the mode switch and the tool options.
                     let x = (free.0 + TITLE_GAP * 0.5).round() + 0.5;
                     let cy = full.center().y;
                     ui.painter().vline(x, (cy - 10.0)..=(cy + 10.0), egui::Stroke::new(1.0, t.separator));
@@ -189,6 +191,11 @@ pub(crate) fn title_job(title: &str, font: egui::FontId, color: egui::Color32) -
 
 /// Minimum space kept between the window title and the menus or controls beside it.
 const TITLE_GAP: f32 = 16.0;
+
+/// fork(panels): the most of the room after the mode switch the layout tabs take beside the tool
+/// options, and the room they leave to drag the window without them.
+const TABS_SHARE: f32 = 0.45;
+const DRAG_ROOM: f32 = 80.0;
 
 /// The workspace switcher's narrowest width.
 const WORKSPACE_MIN: f32 = 90.0;

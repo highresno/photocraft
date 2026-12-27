@@ -40,6 +40,24 @@ asks for a round.
 
 ## Local changes
 
+### Menus in the app icon (since 2026-12-27)
+- Area: [docs/fork/menus-prompts.md](docs/fork/menus-prompts.md)
+- What: File … Help are no longer in the title bar. A click on the app icon opens them in a column
+  below it; the row the pointer is on opens its menu beside it (Effects and Help with their search),
+  a second click on the icon, a click elsewhere or Escape closes it. Alt+letter and F10 open the
+  column too; there ↑ ↓ move, → or Enter opens, ← goes back from a menu to the column. The pointer
+  can cut across the rows to the open menu. The title bar reads: icon, Pixel / Vector, the tool
+  options, the layout tabs, the window buttons. With the macOS menu bar the icon is only the mark;
+  with the system title bar it now shows, since it is the menu.
+- Why: Magnus wants the bar like his Create app's and the room for the tool options.
+- Files: `crates/ui-egui/src/menus/hr_app_menu.rs` (new: icon, column, hover, closing),
+  `menus/bar.rs` (`menus` draws either upstream's bar, `menu_bar`, which tests use, or the column,
+  `app_menu`; one `popup` closure hangs a menu from either), `menus/menu_nav.rs` (`Nav::column`,
+  `back`, `close`), `menus/menu_keys.rs` (arrow keys in the column), `panels/title_bar.rs`,
+  `panels/hr_focus_mode.rs` (an open column keeps the revealed bar).
+- On sync: take upstream's changes to a menu's contents into the `popup` closure in `bar.rs`; keep
+  the title bar calling `app_menu`.
+
 ### Layout tabs (since 2026-12-27)
 - Area: [docs/fork/panels.md](docs/fork/panels.md)
 - What: the layouts stand side by side at the far end of the title bar, one click each (it replaces
@@ -4112,7 +4130,7 @@ the same commit. Format:
 - Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Pixel / Vector toolbar switch (since 2026-12-05)
-- What: a two-part switch (Pixel | Vector) in the title bar, left of the layout tabs. Vector
+- What: a two-part switch (Pixel | Vector) in the title bar, right after the app icon. Vector
   swaps the whole toolbar for a fixed vector-focused set (selection, pen, type, shapes, line,
   eyedropper, artboard, view tools); Pixel is upstream's toolbar. Only the tools change: panels,
   workspace and layout stay. Each side remembers its last tool. Kept in the tool options
@@ -4894,7 +4912,7 @@ the same commit. Format:
 - Area: [docs/fork/toolbar.md](docs/fork/toolbar.md)
 
 ### Tool options in the title bar (since 2026-12-05)
-- What: the tool options sit in the title bar, after the Help menu, up to the Pixel/Vector switch;
+- What: the tool options sit in the title bar, after the Pixel/Vector switch, up to the layout tabs;
   the separate options bar row is gone while the title bar shows (it comes back when the menu bar
   is hidden). They scroll sideways with the wheel when they do not fit; empty space still drags
   the window. No centred document title (the tab names the file). The help texts at the end of
@@ -4902,7 +4920,7 @@ the same commit. Format:
   `tools/vector_ui/options.rs` (Path/Direct Selection, Pen, Freeform, Curvature, Add/Delete Anchor
   "No options"), `tools/retouch_ui.rs` (Patch, Content-Aware Move, Clone/Healing source, Art
   History, Quick/Object Selection, Red Eye), `tools/eyedropper_ui.rs`, `tools/slice_ui.rs` (locked
-  note), `tools/analysis_ui.rs` (Color Sampler)). A thin divider separates Help from the options.
+  note), `tools/analysis_ui.rs` (Color Sampler)). A thin divider separates the switch from the options.
   Window › Options still shows or hides them.
 - Why: Magnus wanted the room: one row less, no repeated file name, no hint texts.
 - Files: `panels/options_bar.rs` (`contents` split out of `options_bar`, `in_title_bar`, `hint`

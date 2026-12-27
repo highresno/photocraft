@@ -8,6 +8,29 @@ use super::{PhotocraftApp, TOP_MENUS, Value, json};
 /// (the right edge of the last title, or its left edge in a right-to-left UI, where File is at the
 /// right). The bar itself fills the row.
 pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
+    menus(app, ui, false)
+}
+
+/// fork(menus-prompts): the same menus in a column under the app icon, as the title bar has them
+/// (`hr_app_menu.rs`; UPSTREAM.md › Menus in the app icon). Returns the icon's inner edge.
+pub(crate) fn app_menu(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
+    menus(app, ui, true)
+}
+
+/// How one top-level menu hangs from its title this frame.
+pub(super) struct Hang {
+    pub id: egui::Id,
+    pub open: Option<egui::SetOpenCommand>,
+    /// The release ending the press that opened this menu is a click "outside" the popup: it must
+    /// not close it again.
+    pub opening: bool,
+    /// Clicks don't close it now (the pointer is on the app icon's column).
+    pub keep: bool,
+    /// Beside its title (the app icon's column) instead of below it.
+    pub beside: bool,
+}
+
+fn menus(app: &mut PhotocraftApp, ui: &mut egui::Ui, column: bool) -> f32 {
     // Built only while a menu is open: every item's enabled/checked state scales with the
     // document (layer lookups), which cost milliseconds per frame on large layouts (#125). While
     // one stays open, the items are reused until what they depend on changes.
@@ -28,111 +51,140 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
     let preferred: Vec<Option<char>> = TOP_MENUS.iter().map(|top| crate::menu_keys::TOP_PREFERRED.iter().find(|(t, _)| t == top).map(|(_, c)| *c)).collect();
     // A title with no Latin letter shows its English key: "文件(F)" (#5863).
     let (top_labels, top_mnemonics) = crate::menu_keys::localized(&translated, &TOP_MENUS, &preferred);
-    ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        let v = &mut ui.style_mut().visuals;
-        v.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
-        v.widgets.inactive.bg_stroke = egui::Stroke::NONE;
-        v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, t.text_dim);
-        v.widgets.hovered.bg_stroke = egui::Stroke::NONE;
-        egui::MenuBar::new().ui(ui, |ui| {
-            // egui lays the bar out left to right; a right-to-left UI starts it at the right.
-            let mut mirrored = rtl.then(|| ui.new_child(egui::UiBuilder::new().layout(crate::direction::row())));
-            let ui = mirrored.as_mut().unwrap_or(ui);
-            ui.spacing_mut().button_padding = egui::vec2(6.0, 3.0);
-            nav.bar_bottom = Some(ui.max_rect().bottom());
-            let mut buttons = Vec::with_capacity(TOP_MENUS.len());
-            for (k, top) in TOP_MENUS.iter().enumerate() {
-                // egui's menu_button toggles on release; these titles open on the press (one
-                // gesture can press, drag to an item and release), so each drives its popup.
-                // The title the keyboard is on (Alt / F10) is lit like a hovered one.
-                let focused = keys.focus == Some(if rtl { TOP_MENUS.len() - 1 - k } else { k });
-                let label = if nav.underline {
-                    crate::menu_keys::mnemonic_text(ui, "", &top_labels[k], top_mnemonics[k], Some(t.text_dim))
-                } else {
-                    egui::RichText::new(top_labels[k].as_str()).color(t.text_dim).into()
-                };
-                let mut button = egui::Button::new(label);
-                if focused {
-                    button = button.fill(ui.visuals().widgets.hovered.weak_bg_fill);
+    // One top-level menu under (or beside) its title, shared by the bar and the app icon's column.
+    let popup = |ui: &egui::Ui, k: usize, title: &egui::Response, hang: Hang, nav: &mut crate::menu_nav::Nav, clicked: &mut Option<String>| {
+        let Some(&top) = TOP_MENUS.get(k) else { return };
+        // The bar's close behaviour and style, as a menu (not bar) config so submenus inside
+        // render as submenus.
+        let bar = egui::containers::menu::MenuConfig::find(ui);
+        let config = egui::containers::menu::MenuConfig::new().close_behavior(bar.close_behavior).style(bar.style.clone());
+        let (align, gap) = match (hang.beside, rtl) {
+            (false, _) => (crate::direction::below(), 0.0),
+            (true, false) => (egui::RectAlign::RIGHT_START, config.submenu_gap),
+            (true, true) => (egui::RectAlign::LEFT_START, config.submenu_gap),
+        };
+        let close = if hang.opening || hang.keep {
+            egui::PopupCloseBehavior::IgnoreClicks
+        } else if top == "Help" || top == "Filter" {
+            // Menus close on any click, inside them too; a click in Help's search field
+            // must keep it open. Its items close it themselves when chosen. fork: so must a
+            // click on the Effects menu's tabs (UPSTREAM.md › Effects menu tabs).
+            egui::PopupCloseBehavior::CloseOnClickOutside
+        } else if top == "Window" && ui.input(|i| i.modifiers.command) {
+            // fork(panels): Ctrl-clicks pick Focus mode panels; the menu stays open for more (UPSTREAM.md › Focus mode).
+            egui::PopupCloseBehavior::CloseOnClickOutside
+        } else {
+            config.close_behavior
+        };
+        let menu = egui::Popup::menu(title).align(align);
+        // Beside the column a menu too tall for its row slides up; it never jumps to another side.
+        let menu = if hang.beside { menu.align_alternatives(&[]) } else { menu };
+        menu.id(hang.id)
+            .gap(gap)
+            .open_memory(hang.open)
+            .close_behavior(close)
+            .style(config.style.clone())
+            .info(egui::UiStackInfo::new(egui::UiKind::Menu).with_tag_value(egui::containers::menu::MenuConfig::MENU_CONFIG_TAG, config))
+            .show(|ui| {
+                let items = &built
+                    .get_or_init(|| {
+                        let state = crate::native_menu::state_hash(app_ref, None);
+                        let input = crate::native_menu::had_input(ui.ctx());
+                        let items = kept.take().and_then(|c| c.reuse(state, input)).unwrap_or_else(|| menu_items(app_ref));
+                        ItemCache { state, items }
+                    })
+                    .items;
+                let mine: Vec<&MenuItem> = items.iter().filter(|i| i.path.first().map(String::as_str) == Some(top)).collect();
+                ui.set_min_width(220.0);
+                if mine.is_empty() {
+                    ui.weak(crate::i18n::tr(lang, "(coming soon)"));
                 }
-                let title = ui.add(button);
-                // The bar's close behaviour and style, as a menu (not bar) config so submenus inside
-                // render as submenus.
-                let bar = egui::containers::menu::MenuConfig::find(ui);
-                let config = egui::containers::menu::MenuConfig::new().close_behavior(bar.close_behavior).style(bar.style.clone());
-                let open = title_press(ui.ctx(), &title);
-                // The release ending the press that opened this menu is a click "outside" the
-                // popup: it must not close it again.
-                let opening = title.clicked() && ui.ctx().data(|d| d.get_temp::<bool>(press_gesture_id())).unwrap_or(false);
-                let close = if opening {
-                    egui::PopupCloseBehavior::IgnoreClicks
-                } else if *top == "Help" || *top == "Filter" {
-                    // Menus close on any click, inside them too; a click in Help's search field
-                    // must keep it open. Its items close it themselves when chosen. fork: so must a
-                    // click on the Effects menu's tabs (UPSTREAM.md › Effects menu tabs).
-                    egui::PopupCloseBehavior::CloseOnClickOutside
-                } else if *top == "Window" && ui.input(|i| i.modifiers.command) {
-                    // fork(panels): Ctrl-clicks pick Focus mode panels; the menu stays open for more (UPSTREAM.md › Focus mode).
-                    egui::PopupCloseBehavior::CloseOnClickOutside
-                } else {
-                    config.close_behavior
-                };
-                egui::Popup::menu(&title)
-                    .align(crate::direction::below())
-                    .open_memory(open)
-                    .close_behavior(close)
-                    .style(config.style.clone())
-                    .info(egui::UiStackInfo::new(egui::UiKind::Menu).with_tag_value(egui::containers::menu::MenuConfig::MENU_CONFIG_TAG, config))
-                    .show(|ui| {
-                        let items = &built
-                            .get_or_init(|| {
-                                let state = crate::native_menu::state_hash(app_ref, None);
-                                let input = crate::native_menu::had_input(ui.ctx());
-                                let items = kept.take().and_then(|c| c.reuse(state, input)).unwrap_or_else(|| menu_items(app_ref));
-                                ItemCache { state, items }
-                            })
-                            .items;
-                        let mine: Vec<&MenuItem> = items.iter().filter(|i| i.path.first().map(String::as_str) == Some(*top)).collect();
-                        ui.set_min_width(220.0);
-                        if mine.is_empty() {
-                            ui.weak(crate::i18n::tr(lang, "(coming soon)"));
-                        }
-                        if *top == "Help" {
-                            // The search field scrolls with the rows, as part of the menu's content.
-                            crate::menu_nav::level(ui, 1, &mut nav, |ui, nav| {
-                                help_search(ui, items, opening, &mut clicked, nav);
-                                render_level_rows(ui, &mine, 1, &mut clicked, nav);
-                            });
-                        } else if *top == "Filter" {
-                            // fork(live-effects): search, Pixel and Vector tabs (UPSTREAM.md › Effects menu tabs, › Effects menu layout).
-                            super::hr_effects_tabs::content(app_ref, ui, &mine, opening, &mut clicked, &mut nav);
-                        } else {
-                            render_level(ui, &mine, 1, &mut clicked, &mut nav);
-                        }
+                if top == "Help" {
+                    // The search field scrolls with the rows, as part of the menu's content.
+                    crate::menu_nav::level(ui, 1, nav, |ui, nav| {
+                        help_search(ui, items, hang.opening, clicked, nav);
+                        render_level_rows(ui, &mine, 1, clicked, nav);
                     });
-                buttons.push(title);
-            }
-            edge = if rtl { buttons.iter().map(|b| b.rect.left()).fold(edge, f32::min) } else { buttons.iter().map(|b| b.rect.right()).fold(edge, f32::max) };
-            if let (Some(first), Some(last)) = (buttons.first(), buttons.last()) {
-                crate::zoom_field::set_menu_bar_rect(ui.ctx(), first.rect.union(last.rect));
-            }
-            switch_on_hover(ui.ctx(), &buttons);
-            // ← and → step to the menu on that side, so in screen order.
-            let mut tops: Vec<egui::Id> = buttons.iter().map(egui::Popup::default_response_id).collect();
-            if rtl {
-                tops.reverse();
-            }
-            nav.keys(ui.ctx(), &tops, &mut clicked);
-            let mut mnemonics = top_mnemonics.clone();
-            if rtl {
-                mnemonics.reverse();
-            }
-            keys.keys(ui.ctx(), &tops, &mnemonics, &mut nav, &mut clicked);
+                } else if top == "Filter" {
+                    // fork(live-effects): search, Pixel and Vector tabs (UPSTREAM.md › Effects menu tabs, › Effects menu layout).
+                    super::hr_effects_tabs::content(app_ref, ui, &mine, hang.opening, clicked, nav);
+                } else {
+                    render_level(ui, &mine, 1, clicked, nav);
+                }
+            });
+    };
+    if column {
+        // fork(menus-prompts): File … Help in a column under the app icon.
+        let label = |ui: &egui::Ui, k: usize, nav: &crate::menu_nav::Nav| {
+            let name = top_labels.get(k).map_or("", String::as_str);
+            crate::menu_keys::mnemonic_text(ui, "", name, top_mnemonics.get(k).copied().flatten().filter(|_| nav.underline), None)
+        };
+        let (icon, tops) = super::hr_app_menu::show(ui, &mut keys, &mut nav, label, |ui, k, row, hang, nav| popup(ui, k, row, hang, nav, &mut clicked));
+        edge = if rtl { icon.left() } else { icon.right() };
+        nav.keys(ui.ctx(), &tops, &mut clicked);
+        keys.keys(ui.ctx(), &tops, &top_mnemonics, &mut nav, &mut clicked);
+        super::hr_app_menu::finish(ui.ctx(), &mut keys, &mut nav, &tops);
+    } else {
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let v = &mut ui.style_mut().visuals;
+            v.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+            v.widgets.inactive.bg_stroke = egui::Stroke::NONE;
+            v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, t.text_dim);
+            v.widgets.hovered.bg_stroke = egui::Stroke::NONE;
+            egui::MenuBar::new().ui(ui, |ui| {
+                // egui lays the bar out left to right; a right-to-left UI starts it at the right.
+                let mut mirrored = rtl.then(|| ui.new_child(egui::UiBuilder::new().layout(crate::direction::row())));
+                let ui = mirrored.as_mut().unwrap_or(ui);
+                ui.spacing_mut().button_padding = egui::vec2(6.0, 3.0);
+                nav.bar_bottom = Some(ui.max_rect().bottom());
+                let mut buttons = Vec::with_capacity(TOP_MENUS.len());
+                for k in 0..TOP_MENUS.len() {
+                    // egui's menu_button toggles on release; these titles open on the press (one
+                    // gesture can press, drag to an item and release), so each drives its popup.
+                    // The title the keyboard is on (Alt / F10) is lit like a hovered one.
+                    let focused = keys.focus == Some(if rtl { TOP_MENUS.len() - 1 - k } else { k });
+                    let label = if nav.underline {
+                        crate::menu_keys::mnemonic_text(ui, "", &top_labels[k], top_mnemonics[k], Some(t.text_dim))
+                    } else {
+                        egui::RichText::new(top_labels[k].as_str()).color(t.text_dim).into()
+                    };
+                    let mut button = egui::Button::new(label);
+                    if focused {
+                        button = button.fill(ui.visuals().widgets.hovered.weak_bg_fill);
+                    }
+                    let title = ui.add(button);
+                    let open = title_press(ui.ctx(), &title);
+                    let opening = title.clicked() && ui.ctx().data(|d| d.get_temp::<bool>(press_gesture_id())).unwrap_or(false);
+                    let id = egui::Popup::default_response_id(&title);
+                    popup(ui, k, &title, Hang { id, open, opening, keep: false, beside: false }, &mut nav, &mut clicked);
+                    buttons.push(title);
+                }
+                edge =
+                    if rtl { buttons.iter().map(|b| b.rect.left()).fold(edge, f32::min) } else { buttons.iter().map(|b| b.rect.right()).fold(edge, f32::max) };
+                if let (Some(first), Some(last)) = (buttons.first(), buttons.last()) {
+                    crate::zoom_field::set_menu_bar_rect(ui.ctx(), first.rect.union(last.rect));
+                }
+                switch_on_hover(ui.ctx(), &buttons);
+                // ← and → step to the menu on that side, so in screen order.
+                let mut tops: Vec<egui::Id> = buttons.iter().map(egui::Popup::default_response_id).collect();
+                if rtl {
+                    tops.reverse();
+                }
+                nav.keys(ui.ctx(), &tops, &mut clicked);
+                let mut mnemonics = top_mnemonics.clone();
+                if rtl {
+                    mnemonics.reverse();
+                }
+                keys.keys(ui.ctx(), &tops, &mnemonics, &mut nav, &mut clicked);
+            });
         });
-    });
+    }
     keys.store(ui.ctx());
     nav.store(ui.ctx());
+    if column && super::hr_app_menu::is_open(ui.ctx()) {
+        crate::menu_nav::Nav::mark_open(ui.ctx());
+    }
     // No menu open this frame: nothing is kept.
     app.menu_cache = built.into_inner();
     // The press-drag gesture ends with the button (its release was handled by the rows above).
@@ -167,7 +219,7 @@ pub fn menu_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) -> f32 {
     edge
 }
 
-fn press_gesture_id() -> egui::Id {
+pub(super) fn press_gesture_id() -> egui::Id {
     egui::Id::unique("menu-press-gesture")
 }
 

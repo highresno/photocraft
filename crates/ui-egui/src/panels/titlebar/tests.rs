@@ -256,8 +256,10 @@ fn the_brand_mark_leads_the_bar() {
     w.frame(vec![]);
     let out = w.frame(vec![]);
     let mark = crate::brand::mark_rect(&w.ctx).expect("the brand mark is painted");
-    let file = texts(&out).into_iter().find(|(t, _)| t == "File").map(|(_, r)| r).expect("the File menu title");
-    assert!(mark.right() < file.left(), "the mark sits left of the menus: {mark:?} {file:?}");
+    // fork(menus-prompts): the icon holds the menus and the mode switch follows it (UPSTREAM.md › Menus in the app icon).
+    assert!(!texts(&out).iter().any(|(t, _)| t == "File"), "the menus are in the icon");
+    let pixel = texts(&out).into_iter().find(|(t, _)| t == "Pixel").map(|(_, r)| r).expect("the mode switch");
+    assert!(mark.right() < pixel.left(), "the mark sits left of the mode switch: {mark:?} {pixel:?}");
     assert!(mark.left() < 20.0 && mark.width() >= 16.0, "{mark:?}");
 }
 

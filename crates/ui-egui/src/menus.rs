@@ -6,6 +6,8 @@ use crate::PhotocraftApp;
 use crate::state::DialogKind;
 
 mod bar;
+pub(crate) mod hr_app_menu; // fork(menus-prompts): UPSTREAM.md › Menus in the app icon
+pub(crate) use bar::app_menu; // fork(menus-prompts)
 mod hr_effects_layout; // fork(live-effects): UPSTREAM.md › Effects menu layout
 pub(crate) mod hr_adjust_menu; // fork(live-effects): UPSTREAM.md › Adjustments are live effects
 pub(crate) mod hr_effects_tabs; // fork(live-effects): UPSTREAM.md › Effects menu tabs
