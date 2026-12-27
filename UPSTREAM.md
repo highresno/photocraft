@@ -3348,6 +3348,8 @@ the same commit. Format:
   bottom-left. It hides itself down to just the zoom % and shows the rest while the pointer is
   over it (and for 2 s after a new status message). Fit on Screen is a single
   floating icon at the bottom-right. Window > Status Bar still shows/hides both.
+  Since 2026-12-27 both stay inside the rulers (`rulers::content_rect`, as the contextual task
+  bar does): the zoom box covered the left ruler's numbers.
 - Why: Magnus navigates with mouse and keyboard only; scrollbars, the frame and the bottom row
   just took usable canvas space.
 - Files: `crates/ui-egui/src/canvas/canvas_overlay.rs` (new), `// fork:` lines in

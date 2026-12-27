@@ -38,7 +38,8 @@ Slug: `shell` · Code tag: `fork(shell)` · Last reviewed: 2026-12-12
   (Preferences apply instantly)
 - **Canvas fills the window.** No scrollbars, no status bar row: a small pill at the canvas's
   bottom-left shows zoom % and, on hover (or 2 s after a new message), mode, size, layers, status
-  and jobs; a Fit on Screen icon at the bottom-right. Window › Status Bar hides both.
+  and jobs; a Fit on Screen icon at the bottom-right. Both stay inside the rulers
+  (`rulers::content_rect`), never on top of them. Window › Status Bar hides both.
   (Canvas fills the window: no scrollbars, floating info)
 
 ## Why

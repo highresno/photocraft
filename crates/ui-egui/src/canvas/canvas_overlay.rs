@@ -31,6 +31,8 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
     if app.ui.view.hides_chrome() || !app.ui.panels.status_bar || app.home_screen_up() || !rect.is_positive() {
         return;
     }
+    // Clear of the rulers: the same area the canvas and the contextual task bar use.
+    let rect = crate::rulers::content_rect(app, rect);
     let ctx = ui.ctx().clone();
     let t = Tokens::get(&ctx);
     let active = app.session.active_index().filter(|&i| i < app.ui.views.len());
