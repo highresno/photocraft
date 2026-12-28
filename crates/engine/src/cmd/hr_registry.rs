@@ -26,6 +26,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
     v.extend(super::hr_shape_builder_cmds::specs()); // Shape Builder
     v.extend(super::hr_trace_cmds::specs()); // fork(image-trace): Image Trace, Simplify, Smooth
     v.extend(super::hr_genfill_cmds::specs()); // Generative Fill
+    v.extend(super::hr_upscale_cmds::specs()); // fork(ai-upscale): AI Upscale
     v.extend(super::hr_vector_paint_cmds::specs()); // Pixel tools on vectors
     v.extend(super::hr_style_picker_cmds::specs()); // Style Picker tool
     v.extend(super::hr_orient_cmds::specs()); // Reset Transform and turned box

@@ -365,6 +365,9 @@ fn fork_command_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, d: &Dialog, fie
     } else if crate::hr_bleed_guide::owns(fields) {
         crate::hr_bleed_guide::body(ui, fields);
         None
+    } else if hr_upscale_ui::owns(fields) {
+        hr_upscale_ui::body(app, ui, fields); // fork(ai-upscale)
+        None
     } else {
         command_body_more(app, ui, d, fields, id)
     }
@@ -526,7 +529,8 @@ fn button_row(
     } else {
         let ok_label = ok_label(d);
         // Dialogs that need an input first (a preset name, a selection) grey OK out.
-        let can_ok = crate::crop_presets::can_confirm(app, fields) && crate::stack_dialog::can_confirm(fields) && merge_channels_ui::can_confirm(fields);
+        let can_ok = crate::crop_presets::can_confirm(app, fields) && crate::stack_dialog::can_confirm(fields) && merge_channels_ui::can_confirm(fields)
+            && hr_upscale_ui::can_confirm(fields); // fork(ai-upscale): the model has to be here
         let ok = DialogButton::new(ButtonRole::Default, ok_label, 84.0).enabled(can_ok);
         // Photoshop: holding Alt turns Cancel into Reset (the dialog stays open).
         // Dialogs opt in via `dialog_alt_reset::supported` (per marker).
@@ -641,6 +645,8 @@ fn default_max_width(d: &Dialog, compact: bool, curves: bool, about_tabs: bool, 
         700.0
     } else if d.kind == DialogKind::LayerStyle || d.fields.contains_key("__export") || crate::color_picker_ui::owns(&d.fields) {
         600.0
+    } else if hr_upscale_ui::owns(&d.fields) {
+        hr_upscale_ui::WIDTH // fork(ai-upscale)
     } else if compact {
         260.0
     } else if curves {
@@ -1023,6 +1029,7 @@ const ROUTES: &[fn(&Fields) -> bool] = &[
     crate::new_group_ui::owns,
     crate::hr_swatch_pick::owns, // fork(colour)
     crate::hr_bleed_guide::owns, // fork(guides-fields-text)
+    hr_upscale_ui::owns,         // fork(ai-upscale)
     crate::mask_trash_prompt::owns,
     crate::rasterize_prompt::owns,
     crate::duplicate_layer_ui::owns,
@@ -1262,6 +1269,8 @@ fn fork_confirm_command(app: &mut PhotocraftApp, d: Dialog) -> Result<Value, Str
         crate::hr_swatch_pick::confirm(app, &d.fields)
     } else if crate::hr_bleed_guide::owns(&d.fields) {
         crate::hr_bleed_guide::confirm(app, &d.fields)
+    } else if hr_upscale_ui::owns(&d.fields) {
+        hr_upscale_ui::confirm(app, &d.fields) // fork(ai-upscale)
     } else {
         confirm_command_more(app, d)
     }
@@ -1377,6 +1386,9 @@ pub fn open_command_dialog(app: &mut PhotocraftApp, command: &str, label: &str) 
     if command == crate::hr_bleed_guide::COMMAND {
         return crate::hr_bleed_guide::open(app); // fork(guides-fields-text)
     }
+    if command == hr_upscale_ui::COMMAND {
+        return hr_upscale_ui::open(app); // fork(ai-upscale)
+    }
     if command == crate::stroke_ui::COMMAND {
         return crate::stroke_ui::open(app);
     }
@@ -1452,6 +1464,7 @@ pub(crate) mod guide_edit;
 pub mod guide_layout_ui;
 pub mod history_options_ui;
 pub mod hr_bleed_guide; // fork(guides-fields-text): UPSTREAM.md › New Bleed Guide
+pub(crate) mod hr_upscale_ui; // fork(ai-upscale): Image › AI Upscale
 pub(crate) mod hr_card_prompt; // fork(menus-prompts): UPSTREAM.md › Prompts as menu cards
 pub(crate) mod hr_flare_pins; // fork(pixel-effects): UPSTREAM.md › Lens Flare
 pub(crate) mod hr_menu_prompt; // fork(menus-prompts): UPSTREAM.md › Save prompt as a menu

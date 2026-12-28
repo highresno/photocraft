@@ -60,6 +60,7 @@ pub(crate) const INTERNAL: &[(&str, &str)] = &[
     ("image.generativeCloudKey", "the model picker's Add API key"),
     ("image.generativeMore", "started by itself after Generative Fill makes its first variant"),
     ("image.generativeSetup", "the model's Download button in the tool options"),
+    ("image.aiUpscaleSetup", "the Download button in the AI Upscale dialog"), // fork(ai-upscale)
     // fork(guides-fields-text): Grid overlays (UPSTREAM.md › Grid overlays); each guide and safe zone is in Search.
     ("view.overlays.set", "the Grid popout's fields"),
     ("view.overlays.get", "a query for agents"),
@@ -194,6 +195,8 @@ pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, par
     }
     match id {
         "image.generativeFill" => Some(Ok(json!({"dialog": crate::dialogs::open_command_dialog(app, id, "Generative Fill…")}))),
+        // fork(ai-upscale): the scale and style are chosen in its dialog, from the menu too.
+        crate::dialogs::hr_upscale_ui::COMMAND => Some(Ok(json!({"dialog": crate::dialogs::open_command_dialog(app, id, "AI Upscale…")}))),
         _ => None,
     }
 }

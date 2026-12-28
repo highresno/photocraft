@@ -442,7 +442,7 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
 
 /// The document's colours at `rect` as RGB (`0..1` in the document's encoding), with `hide`
 /// left out.
-fn rgb_of(doc: &Document, hide: Option<LayerId>, rect: Rect) -> Vec<[f32; 3]> {
+pub(crate) fn rgb_of(doc: &Document, hide: Option<LayerId>, rect: Rect) -> Vec<[f32; 3]> {
     rgba_of(doc, hide, rect).into_iter().map(|p| [p[0], p[1], p[2]]).collect()
 }
 
@@ -697,14 +697,19 @@ fn generative_setup(_s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("download").and_then(Value::as_bool) == Some(true) {
         photocraft_ml::gen_download();
     }
-    let mut v = match photocraft_ml::gen_setup() {
+    let mut v = setup_json(photocraft_ml::gen_setup());
+    v["cloud"] = cloud_models();
+    Ok(v)
+}
+
+/// A downloaded model's state as a setup command answers it (AI Upscale's too).
+pub(crate) fn setup_json(state: photocraft_ml::GenSetup) -> Value {
+    match state {
         photocraft_ml::GenSetup::Missing { bytes } => json!({"state": "missing", "bytes": bytes}),
         photocraft_ml::GenSetup::Downloading { done, total, file } => json!({"state": "downloading", "done": done, "total": total, "file": file}),
         photocraft_ml::GenSetup::Ready => json!({"state": "ready"}),
         photocraft_ml::GenSetup::Failed(why) => json!({"state": "failed", "error": why}),
-    };
-    v["cloud"] = cloud_models();
-    Ok(v)
+    }
 }
 
 /// fork(generative-fill): the cloud models and whether each has a key (never the key itself).

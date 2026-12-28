@@ -40,6 +40,24 @@ asks for a round.
 
 ## Local changes
 
+### AI Upscale (since 2026-12-28)
+- Area: [docs/fork/ai-upscale.md](docs/fork/ai-upscale.md)
+- What: Image › AI Upscale… makes the image 2 or 4 times as large with an AI model on this PC.
+  Faithful (VOSR 2.0) stays true to the original; Creative (Kandinsky ImageSR 2.0) draws new
+  detail, with a Creativity slider 0–8. Before and after of a part of the image in the dialog.
+  Text, shapes and Vector layers are drawn again from their vectors; pictures inside Smart
+  Objects, transformed layers' originals, masks and cut-out edges are enlarged by the model.
+  Models are downloaded once from the dialog. Image Size is unchanged.
+- Why: Magnus (2026-12-28, "Fix upscale på best muligvis"), after the comparison with Photoshop's
+  Generative Upscale. Quality ahead of speed and download size.
+- Files: `crates/ml/src/{vosr,kandinsky,tiles,packs}.rs` and `kandinsky.dgl` (new; `packs.rs` took over
+  Generative Fill's downloads), `cmd/hr_upscale_{cmds,layers,pixels,tests}.rs`,
+  `dialogs/hr_upscale_ui.rs`; hooks tagged `fork(ai-upscale)`. The download button is shared:
+  `hr_genfill_ui::model_download`.
+- On sync: `resample_doc` in `image_cmds.rs` does the resize; if upstream makes it resize more kinds
+  of pixels, see whether the model should do those too. If upstream adds its own Generative
+  Upscale, compare results and keep the better one.
+
 ### Adjustment Layers never freeze the app (since 2026-12-27)
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 - What: switching an Adjustment Layer, its effects or a layer below it off and on answers at once;

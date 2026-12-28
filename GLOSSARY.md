@@ -164,6 +164,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Free Transform Path (box on selected anchors) | `path.transformAnchors` | `tools/hr_path_transform.rs` | |
 | Image Trace | `hr_trace` | `hr_trace_ui.rs`, `panels/hr_trace_panel.rs` | |
 | Generative Fill / Expand | `image.generativeFill`, `image.generativeExpand` | `hr_genfill_ui.rs` | |
+| AI Upscale (Faithful / Creative, Creativity) | `image.aiUpscale`, `Upscaler`, models VOSR 2.0 / Kandinsky ImageSR 2.0 | `dialogs/hr_upscale_ui.rs`, docs/fork/ai-upscale.md | Photoshop: Generative Upscale, Super Zoom |
 | Remove tool (Local / Cloud / Native) | `remove_ai`, LaMa | `crates/algo/src/remove_ai.rs` | |
 | Object Selection (AI), Select Subject, Remove Background | `tools.select.objectSelection`, `select.subject`, `layer.removeBackground`; models SAM 2.1 / BiRefNet in `photocraft_ml` | `crates/algo/src/segment/ai.rs`, `crates/ml`, docs/fork/ai-selection.md | Object Finder = hover highlight; search: Magic Select, Remove BG. Refine click = ⇧/⌥ on the object just picked adds/removes a part (`select.object` answers `"refined": true`) |
 | Swatch Picker / Style Picker | `hr_swatch_pick`, `hr_style_picker` | `dialogs/hr_swatch_pick.rs`, `tools/hr_style_picker.rs` | |

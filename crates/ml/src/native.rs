@@ -361,6 +361,7 @@ pub(crate) fn release_gpu() {
     *lock(&LAMA) = None;
     crate::depth::release();
     crate::upscale::release();
+    crate::vosr::release();
 }
 
 /// How long a model may sit unused before its memory is given back. It held gigabytes for the rest of
@@ -370,7 +371,7 @@ const IDLE: std::time::Duration = std::time::Duration::from_secs(120);
 static LAST_USE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
 /// A model was used: keeps them all for another [`IDLE`], and starts the thread that then frees them.
-fn used() {
+pub(crate) fn used() {
     let first = lock(&LAST_USE).replace(std::time::Instant::now()).is_none();
     if first {
         // Without a thread the models stay, as before.
@@ -400,6 +401,7 @@ fn release_idle() {
     free(&LAMA);
     free(&crate::depth::MODEL);
     free(&crate::upscale::MODEL);
+    free(&crate::vosr::MODEL);
 }
 
 pub(crate) fn fail(e: impl std::fmt::Display) -> Error {
@@ -413,6 +415,11 @@ pub(crate) fn open(path: &Path) -> Result<Session, Error> {
     if gpu && let Ok(s) = open_with(path, true) {
         return Ok(s);
     }
+    open_with(path, false)
+}
+
+/// [`open`] on the CPU, for a model the graphics card can't run (fork(ai-upscale)).
+pub(crate) fn open_cpu(path: &Path) -> Result<Session, Error> {
     open_with(path, false)
 }
 
@@ -667,7 +674,8 @@ mod tests {
     #[test]
     fn pinned_checksums_are_sha256_hex() {
         let pins = [SAM_SHA256, SUBJECT_SHA256, LAMA_SHA256, UPSCALE_SHA256, crate::depth::SHA256];
-        for pin in pins.into_iter().chain(crate::genfill::FILES.iter().map(|f| f.3)) {
+        let packs = crate::genfill::FILES.iter().chain(&crate::vosr::FILES).chain(&crate::kandinsky::FILES);
+        for pin in pins.into_iter().chain(packs.map(|f| f.3)) {
             assert!(pin.len() == 64 && pin.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()), "{pin}");
         }
     }

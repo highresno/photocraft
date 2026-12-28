@@ -23,10 +23,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::native::{download_with, lock, models_dir};
+use crate::native::{lock, models_dir};
+use crate::packs::{Pack, Runtime, sd_cli};
 use crate::{Error, GenRequest, GenSetup};
-
-const RELEASES: &str = "https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/latest";
 
 /// (file name, URL, approximate size in bytes, SHA-256). fork(ai-models): each download must hash to the
 /// SHA-256 its Hugging Face page publishes, or it is deleted.
@@ -50,173 +49,23 @@ pub(crate) const FILES: [(&str, &str, u64, &str); 3] = [
         "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a",
     ),
 ];
-/// Rough size of the runtime download (the CUDA build with its runtime libraries).
-const RUNTIME_BYTES: u64 = 700_000_000;
-/// The largest single file we accept (the model is about 6 GB).
-const MAX_FILE: u64 = 16 << 30;
 /// Output images larger than this are refused (they would not come from our request).
 const MAX_PIXELS: u64 = 64 << 20;
 
-static STATE: Mutex<Option<GenSetup>> = Mutex::new(None);
+/// fork(ai-upscale): the download itself is the shared [`Pack`] (`packs.rs`).
+static PACK: Pack = Pack::new("generative", &FILES, Runtime::Any);
 static BUSY: AtomicBool = AtomicBool::new(false);
 
 fn dir() -> Option<PathBuf> {
-    models_dir().map(|d| d.join("generative"))
-}
-
-fn sd_cli(dir: &Path) -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("PHOTOCRAFT_SD_CLI").filter(|p| !p.is_empty()).map(PathBuf::from) {
-        return p.is_file().then_some(p);
-    }
-    let names: &[&str] = if cfg!(windows) { &["sd-cli.exe", "sd.exe"] } else { &["sd-cli", "sd"] };
-    find_file(&dir.join("runtime"), names, 3)
-}
-
-fn find_file(dir: &Path, names: &[&str], depth: u32) -> Option<PathBuf> {
-    let entries = std::fs::read_dir(dir).ok()?;
-    let mut subdirs = Vec::new();
-    for e in entries.flatten() {
-        let p = e.path();
-        if p.is_dir() {
-            subdirs.push(p);
-        } else if p.file_name().and_then(|n| n.to_str()).is_some_and(|n| names.iter().any(|m| n.eq_ignore_ascii_case(m))) {
-            return Some(p);
-        }
-    }
-    if depth == 0 {
-        return None;
-    }
-    subdirs.into_iter().find_map(|d| find_file(&d, names, depth - 1))
-}
-
-fn missing_bytes(dir: &Path) -> u64 {
-    let files: u64 = FILES.iter().filter(|(n, _, _, _)| !dir.join(n).is_file()).map(|(_, _, b, _)| *b).sum();
-    files + if sd_cli(dir).is_none() { RUNTIME_BYTES } else { 0 }
+    PACK.dir()
 }
 
 pub fn setup() -> GenSetup {
-    if let Some(s) = lock(&STATE).clone()
-        && !matches!(s, GenSetup::Ready)
-    {
-        return s;
-    }
-    let Some(d) = dir() else { return GenSetup::Failed("no models folder".into()) };
-    match missing_bytes(&d) {
-        0 => GenSetup::Ready,
-        bytes => GenSetup::Missing { bytes },
-    }
+    PACK.setup()
 }
 
 pub fn download() {
-    if matches!(lock(&STATE).as_ref(), Some(GenSetup::Downloading { .. })) {
-        return;
-    }
-    let Some(d) = dir() else {
-        *lock(&STATE) = Some(GenSetup::Failed("no models folder".into()));
-        return;
-    };
-    *lock(&STATE) = Some(GenSetup::Downloading { done: 0, total: missing_bytes(&d), file: String::new() });
-    let spawned = std::thread::Builder::new().name("photocraft-gen-download".into()).spawn(move || {
-        let res = download_all(&d);
-        *lock(&STATE) = Some(match res {
-            Ok(()) => GenSetup::Ready,
-            Err(e) => GenSetup::Failed(e),
-        });
-    });
-    if let Err(e) = spawned {
-        *lock(&STATE) = Some(GenSetup::Failed(e.to_string()));
-    }
-}
-
-fn download_all(d: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-    let total = missing_bytes(d);
-    let base = Arc::new(Mutex::new(0u64));
-    let report = |file: &str, done: u64| {
-        let before = *lock(&base);
-        *lock(&STATE) = Some(GenSetup::Downloading { done: before.saturating_add(done), total, file: file.to_string() });
-        true
-    };
-    if sd_cli(d).is_none() {
-        runtime(d, &report)?;
-        *lock(&base) += RUNTIME_BYTES;
-    }
-    for (name, url, bytes, sha256) in FILES {
-        let dest = d.join(name);
-        if dest.is_file() {
-            continue;
-        }
-        download_with(url, sha256, &dest, MAX_FILE, &|done, _| report(name, done))?;
-        *lock(&base) += bytes;
-    }
-    if sd_cli(d).is_none() {
-        return Err("the runtime download has no sd-cli".into());
-    }
-    Ok(())
-}
-
-/// Downloads and unpacks stable-diffusion.cpp's Windows build from its latest release.
-fn runtime(d: &Path, report: &dyn Fn(&str, u64) -> bool) -> Result<(), String> {
-    let rt = d.join("runtime");
-    std::fs::create_dir_all(&rt).map_err(|e| e.to_string())?;
-    let resp = ureq::get(RELEASES).header("User-Agent", "Photocraft-dev").call().map_err(|e| format!("release list: {e}"))?;
-    let mut body = String::new();
-    resp.into_body().into_with_config().limit(8 << 20).reader().read_to_string(&mut body).map_err(|e| e.to_string())?;
-    let json: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
-    // fork(ai-models): (name, URL, SHA-256). GitHub publishes each release file's SHA-256 as its
-    // `digest` ("sha256:…"); the download must match it. A file without one is never picked.
-    let assets: Vec<(String, String, String)> = json
-        .get("assets")
-        .and_then(|a| a.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| {
-                    let sha = x.get("digest")?.as_str()?.strip_prefix("sha256:")?.to_string();
-                    Some((x.get("name")?.as_str()?.to_lowercase(), x.get("browser_download_url")?.as_str()?.to_string(), sha))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    let nvidia = Command::new("nvidia-smi").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
-    let pick = |want: &dyn Fn(&str) -> bool| assets.iter().find(|(n, _, _)| n.ends_with(".zip") && want(n)).cloned();
-    let win = |n: &str| n.contains("win") && (n.contains("x64") || n.contains("amd64"));
-    let mut zips = Vec::new();
-    if nvidia && let Some(a) = pick(&|n| win(n) && n.contains("cuda12") && !n.starts_with("cudart")) {
-        zips.push(a);
-        if let Some(rt) = pick(&|n| n.starts_with("cudart") && (n.contains("cu12") || n.contains("cuda12"))) {
-            zips.push(rt);
-        }
-    } else if let Some(a) = pick(&|n| win(n) && n.contains("vulkan")) {
-        zips.push(a);
-    }
-    if zips.is_empty() {
-        return Err("no Windows build with a published checksum found in stable-diffusion.cpp's latest release".into());
-    }
-    for (name, url, sha256) in zips {
-        let zip_path = rt.join(&name);
-        download_with(&url, &sha256, &zip_path, MAX_FILE, &|done, _| report(&name, done))?;
-        unzip(&zip_path, &rt)?;
-        let _ = std::fs::remove_file(&zip_path);
-    }
-    Ok(())
-}
-
-/// Extracts every file of a zip flat into `dir` (file names only: nothing lands outside it).
-fn unzip(zip_path: &Path, dir: &Path) -> Result<(), String> {
-    let file = std::fs::File::open(zip_path).map_err(|e| e.to_string())?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
-    for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
-        if entry.is_dir() {
-            continue;
-        }
-        let Ok(entry_name) = entry.name().map(|n| n.to_string()) else { continue };
-        let Some(name) = Path::new(&entry_name).file_name().map(|n| n.to_owned()) else { continue };
-        let out = dir.join(&name);
-        let mut f = std::fs::File::create(&out).map_err(|e| e.to_string())?;
-        std::io::copy(&mut (&mut entry).take(MAX_FILE), &mut f).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    PACK.download();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -226,7 +75,7 @@ fn fail(e: impl std::fmt::Display) -> Error {
     Error::Failed(e.to_string())
 }
 
-fn write_png(path: &Path, w: usize, h: usize, px: &dyn Fn(usize) -> [u8; 3]) -> Result<(), Error> {
+pub(crate) fn write_png(path: &Path, w: usize, h: usize, px: &dyn Fn(usize) -> [u8; 3]) -> Result<(), Error> {
     let file = std::fs::File::create(path).map_err(fail)?;
     let mut enc = png::Encoder::new(BufWriter::new(file), u32::try_from(w).map_err(fail)?, u32::try_from(h).map_err(fail)?);
     enc.set_color(png::ColorType::Rgb);
@@ -237,11 +86,11 @@ fn write_png(path: &Path, w: usize, h: usize, px: &dyn Fn(usize) -> [u8; 3]) -> 
     writer.finish().map_err(fail)
 }
 
-fn to8(v: f32) -> u8 {
+pub(crate) fn to8(v: f32) -> u8 {
     (v.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
-fn read_png(path: &Path) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
+pub(crate) fn read_png(path: &Path) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
     let file = std::fs::File::open(path).map_err(fail)?;
     let mut dec = png::Decoder::new(BufReader::new(file));
     dec.set_transformations(png::Transformations::normalize_to_color8());
@@ -271,7 +120,16 @@ fn read_png(path: &Path) -> Result<(usize, usize, Vec<[f32; 3]>), Error> {
     Ok((w, h, px))
 }
 
-struct TempDir(PathBuf);
+pub(crate) struct TempDir(pub PathBuf);
+
+impl TempDir {
+    pub fn new(prefix: &str) -> Result<Self, Error> {
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_nanos()).unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!("{prefix}-{}-{stamp}", std::process::id()));
+        std::fs::create_dir_all(&dir).map_err(fail)?;
+        Ok(Self(dir))
+    }
+}
 
 impl Drop for TempDir {
     fn drop(&mut self) {
@@ -279,12 +137,28 @@ impl Drop for TempDir {
     }
 }
 
+/// The runtime while one run has it (Generative Fill and AI Upscale share the graphics card).
+pub(crate) struct Busy(());
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        BUSY.store(false, Ordering::SeqCst);
+    }
+}
+
+pub(crate) fn claim() -> Result<Busy, Error> {
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err(fail("another generation is running"));
+    }
+    Ok(Busy(()))
+}
+
 pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn Fn(f32)) -> Result<Vec<Vec<[f32; 3]>>, Error> {
     if !crate::enabled() {
         return Err(Error::Off);
     }
     let d = dir().ok_or(Error::NotReady)?;
-    let cli = sd_cli(&d).ok_or(Error::NotReady)?;
+    let cli = sd_cli().ok_or(Error::NotReady)?;
     if FILES.iter().any(|(n, _, _, _)| !d.join(n).is_file()) {
         return Err(Error::NotReady);
     }
@@ -292,19 +166,8 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
     if n == 0 || req.image.len() < n || req.mask.len() < n {
         return Err(fail("image and mask sizes don't match"));
     }
-    if BUSY.swap(true, Ordering::SeqCst) {
-        return Err(fail("another generation is running"));
-    }
-    struct Release;
-    impl Drop for Release {
-        fn drop(&mut self) {
-            BUSY.store(false, Ordering::SeqCst);
-        }
-    }
-    let _release = Release;
-
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_nanos()).unwrap_or(0);
-    let tmp = TempDir(std::env::temp_dir().join(format!("photo-genfill-{}-{stamp}", std::process::id())));
+    let _busy = claim()?;
+    let tmp = TempDir::new("photo-genfill")?;
     let out_dir = tmp.0.join("out");
     std::fs::create_dir_all(&out_dir).map_err(fail)?;
     let init = tmp.0.join("init.png");
@@ -351,7 +214,7 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
         c.current_dir(cli.parent().unwrap_or(Path::new(".")));
         c
     };
-    let mut log = RunLog::start();
+    let mut log = RunLog::start("Generative Fill (local)", "generative-fill.log");
     log.line(&format!(
         "prompt: {prompt:?}\nmode: {}\nsize: {}x{}, selection covers {}%, variants {count}, steps {}, seed {}, references {}",
         if edit { "edit (reference + prompt)" } else { "inpaint (init + mask + reference)" },
@@ -365,7 +228,7 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
     // fork(generative-fill): the runtime needs about 10–12 GB of graphics memory at Best; free ours first.
     crate::native::release_gpu();
     log.line(&gpu_snapshot("graphics card before"));
-    let res = run(base(!edit), count, cancel, progress, &mut log);
+    let res = run(base(!edit), Steps::Counter(count), cancel, progress, &mut log);
     log.line(&gpu_snapshot("graphics card after"));
     if !edit
         && let Err(Error::Failed(why)) = &res
@@ -374,7 +237,7 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
         // The runtime refused init image + mask for this model: a plain reference edit.
         log.line("inpaint refused: retrying as a reference edit");
         clear_dir(&out_dir);
-        run(base(false), count, cancel, progress, &mut log).map_err(|e| log.fail(e))?;
+        run(base(false), Steps::Counter(count), cancel, progress, &mut log).map_err(|e| log.fail(e))?;
     } else {
         res.map_err(|e| log.fail(e))?;
     }
@@ -401,9 +264,30 @@ fn clear_dir(d: &Path) {
     }
 }
 
-/// Runs `sd-cli`, reporting its step counter (`n/m`) as progress over `count` images; the last
-/// lines of its output go into the error when it fails.
-fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(f32), log: &mut RunLog) -> Result<(), Error> {
+/// How far a run is.
+pub(crate) enum Steps<'a> {
+    /// `sd-cli`'s step counter (`n/m`), over this many images.
+    Counter(u32),
+    /// The pictures named `start…` in `dir`, of `total` (fork(ai-upscale)).
+    Files { dir: &'a Path, start: &'a str, total: usize },
+}
+
+impl Steps<'_> {
+    /// `images` finished by the counter and the share `f` of the next one.
+    fn share(&self, images: u32, f: f32) -> f32 {
+        match self {
+            Steps::Counter(count) => (images as f32 + f) / (*count).max(1) as f32,
+            Steps::Files { dir, start, total } => {
+                let made = std::fs::read_dir(dir).map_or(0, |d| d.flatten().filter(|e| e.file_name().to_string_lossy().starts_with(start)).count());
+                made as f32 / (*total).max(1) as f32
+            }
+        }
+    }
+}
+
+/// Runs `sd-cli`, reporting its `steps` as progress; the last lines of its output go into the error
+/// when it fails.
+pub(crate) fn run(mut c: Command, steps: Steps<'_>, cancel: &dyn Fn() -> bool, progress: &dyn Fn(f32), log: &mut RunLog) -> Result<(), Error> {
     log.command(&c);
     let started = std::time::Instant::now();
     c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -472,7 +356,7 @@ fn run(mut c: Command, count: u32, cancel: &dyn Fn() -> bool, progress: &dyn Fn(
             Err(e) => return Err(fail(e)),
         }
         let (done, f) = *lock(&frac);
-        progress(((done as f32 + f) / count.max(1) as f32).clamp(0.0, 0.99));
+        progress(steps.share(done, f).clamp(0.0, 0.99));
         // fork(generative-fill): the log shows the run so far, so a slow or stuck run can be read while it runs.
         if last_flush.elapsed() >= Duration::from_secs(3) {
             last_flush = std::time::Instant::now();
@@ -497,29 +381,32 @@ const LOG_LINES: usize = 4000;
 /// fork(generative-fill): `generative-fill.log` in the app's data folder (next to `models`): the exact `sd-cli`
 /// command, every line it printed and how it ended, for the last run (the one before is kept as
 /// `generative-fill.old.log`), so a bad or failed result can be diagnosed.
-pub fn log_path() -> Option<PathBuf> {
-    models_dir().and_then(|m| m.parent().map(|p| p.join("logs").join("generative-fill.log")))
+fn log_path(name: &str) -> Option<PathBuf> {
+    models_dir().and_then(|m| m.parent().map(|p| p.join("logs").join(name)))
 }
 
-struct RunLog {
+pub(crate) struct RunLog {
     text: String,
+    path: Option<PathBuf>,
 }
 
 impl RunLog {
-    fn start() -> Self {
-        if let Some(p) = log_path() {
+    /// A new log for the run of `what`, in the file `name` (AI Upscale: `ai-upscale.log`).
+    pub fn start(what: &str, name: &str) -> Self {
+        let path = log_path(name);
+        if let Some(p) = &path {
             if let Some(dir) = p.parent() {
                 let _ = std::fs::create_dir_all(dir);
             }
-            let _ = std::fs::rename(&p, p.with_extension("old.log"));
+            let _ = std::fs::rename(p, p.with_extension("old.log"));
         }
-        let mut log = RunLog { text: String::new() };
+        let mut log = RunLog { text: String::new(), path };
         let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_secs()).unwrap_or(0);
-        log.line(&format!("Generative Fill (local), unix time {unix}"));
+        log.line(&format!("{what}, unix time {unix}"));
         log
     }
 
-    fn line(&mut self, s: &str) {
+    pub fn line(&mut self, s: &str) {
         self.text.push_str(s);
         self.text.push('\n');
         self.flush();
@@ -547,7 +434,7 @@ impl RunLog {
 
     /// Writes the log with the output so far (and the latest progress line) without keeping it.
     fn live(&self, lines: &[String], tail: &[String], took: Duration) {
-        let Some(p) = log_path() else { return };
+        let Some(p) = &self.path else { return };
         let mut s = self.text.clone();
         for l in lines {
             s.push_str("  ");
@@ -562,11 +449,11 @@ impl RunLog {
     }
 
     /// Logs the error and adds where the log is to its message.
-    fn fail(&mut self, e: Error) -> Error {
+    pub fn fail(&mut self, e: Error) -> Error {
         match e {
             Error::Failed(why) if why != "cancelled" => {
                 self.line(&format!("FAILED: {why}"));
-                let at = log_path().map(|p| format!(" (log: {})", p.display())).unwrap_or_default();
+                let at = self.path.as_ref().map(|p| format!(" (log: {})", p.display())).unwrap_or_default();
                 Error::Failed(format!("{why}{at}"))
             }
             e => e,
@@ -574,7 +461,7 @@ impl RunLog {
     }
 
     fn flush(&self) {
-        if let Some(p) = log_path() {
+        if let Some(p) = &self.path {
             let _ = std::fs::write(p, &self.text);
         }
     }
@@ -582,7 +469,7 @@ impl RunLog {
 
 /// fork(generative-fill): graphics card memory, load, power and clock from `nvidia-smi`, so a log shows whether
 /// the card was short of memory or held back (on battery, too hot) when a run was slow.
-fn gpu_snapshot(label: &str) -> String {
+pub(crate) fn gpu_snapshot(label: &str) -> String {
     let mut c = Command::new("nvidia-smi");
     c.args(["--query-gpu=memory.used,memory.total,utilization.gpu,power.draw,power.limit,clocks.sm,clocks.max.sm,temperature.gpu,pstate,clocks_throttle_reasons.active", "--format=csv"]);
     c.stdin(Stdio::null()).stderr(Stdio::null());

@@ -23,7 +23,7 @@ const EXPAND: &str = "image.generativeExpand";
 const CLOUD_KEY: &str = "image.generativeCloudKey";
 const LOCAL: &str = "local";
 
-fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {
+pub(crate) fn report(app: &mut PhotocraftApp, r: Result<Value, String>) {
     if let Err(e) = r {
         app.ui.status = e;
         app.ui.status_error = true;
@@ -128,17 +128,36 @@ fn go_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, label: &str) -> bool {
         key_button(app, ui, &model);
         return false;
     }
-    match photocraft_ml::gen_setup() {
-        GenSetup::Ready => crate::widgets::primary_button(ui, label, 0.0).clicked(),
+    let state = photocraft_ml::gen_setup();
+    if state == GenSetup::Ready {
+        return crate::widgets::primary_button(ui, label, 0.0).clicked();
+    }
+    if let GenSetup::Failed(why) = &state {
+        // fork(generative-fill): said once per failure, so the status bar's other messages still show.
+        let told = egui::Id::unique("hr-gen-download-failed");
+        if ui.ctx().data(|d| d.get_temp::<String>(told)).as_deref() != Some(why.as_str()) {
+            app.ui.status = format!("{}: {why}", tl!("Generative Fill download failed"));
+            app.ui.status_error = true;
+            ui.ctx().data_mut(|d| d.insert_temp(told, why.clone()));
+        }
+    }
+    let about = tl!(
+        "Generative Fill runs on this PC. It needs FLUX 3 Image Klein (FLUX Kommunity License: free for personal use), a text encoder and stable-diffusion.cpp, downloaded once."
+    );
+    if model_download(ui, state, about) {
+        let r = app.run("image.generativeSetup", json!({"download": true}));
+        report(app, r);
+    }
+    false
+}
+
+/// A model's one-time download: its button, its progress, or Retry; nothing when it is `Ready`.
+/// `about` is the button's tooltip. Returns whether the download is to start.
+pub(crate) fn model_download(ui: &mut egui::Ui, state: GenSetup, about: &str) -> bool {
+    match state {
+        GenSetup::Ready => false,
         GenSetup::Missing { bytes } => {
-            let r = crate::widgets::secondary_button(ui, &format!("{} ({})", tl!("Download model"), gb(bytes)), 0.0).on_hover_text(tl!(
-                "Generative Fill runs on this PC. It needs FLUX 3 Image Klein (FLUX Kommunity License: free for personal use), a text encoder and stable-diffusion.cpp, downloaded once."
-            ));
-            if r.clicked() {
-                let r = app.run("image.generativeSetup", json!({"download": true}));
-                report(app, r);
-            }
-            false
+            crate::widgets::secondary_button(ui, &format!("{} ({})", tl!("Download model"), gb(bytes)), 0.0).on_hover_text(about).clicked()
         }
         GenSetup::Downloading { done, total, file } => {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
@@ -146,21 +165,7 @@ fn go_button(app: &mut PhotocraftApp, ui: &mut egui::Ui, label: &str) -> bool {
             ui.label(format!("{} {pct:.0}% ({} / {})", tl!("Downloading model"), gb(done), gb(total))).on_hover_text(file);
             false
         }
-        GenSetup::Failed(why) => {
-            let r = crate::widgets::secondary_button(ui, tl!("Retry download"), 0.0).on_hover_text(why.clone());
-            if r.clicked() {
-                let r = app.run("image.generativeSetup", json!({"download": true}));
-                report(app, r);
-            }
-            // fork(generative-fill): said once per failure, so the status bar's other messages still show.
-            let told = egui::Id::unique("hr-gen-download-failed");
-            if ui.ctx().data(|d| d.get_temp::<String>(told)).as_deref() != Some(why.as_str()) {
-                app.ui.status = format!("{}: {why}", tl!("Generative Fill download failed"));
-                app.ui.status_error = true;
-                ui.ctx().data_mut(|d| d.insert_temp(told, why));
-            }
-            false
-        }
+        GenSetup::Failed(why) => crate::widgets::secondary_button(ui, tl!("Retry download"), 0.0).on_hover_text(why).clicked(),
     }
 }
 

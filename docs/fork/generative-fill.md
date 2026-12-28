@@ -47,7 +47,7 @@ Slug: `generative-fill` · Code tag: `fork(generative-fill)` · Last reviewed: 2
 ## How it works
 
 **ml crate (`crates/ml`, fork crate shared with [ai-selection](ai-selection.md)).**
-`genfill.rs` runs stable-diffusion.cpp's `sd-cli` as a subprocess with FLUX 3 Image Klein
+`packs.rs` downloads the models and the runtime (shared with [ai-upscale](ai-upscale.md)). `genfill.rs` runs stable-diffusion.cpp's `sd-cli` as a subprocess with FLUX 3 Image Klein
 (Q8_0 GGUF), the FLUX.2 VAE and the Qwen3-VL 4B text encoder, all downloaded on request into
 `<models>/generative/` (runtime: CUDA 12 build when `nvidia-smi` answers, else Vulkan; Windows
 only). Every download is checked: the model files against the SHA-256 in `FILES`, the runtime zips

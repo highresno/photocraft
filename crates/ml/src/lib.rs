@@ -11,6 +11,7 @@
 //!   around hair and fur.
 //! - **LaMa** (big-lama, Samsung AI, Apache-2.0): the Remove tool's fill. It understands
 //!   structure (lines, edges, repeating shapes) that the classical patch fill can't continue.
+//! - **VOSR 2.0** and **Kandinsky ImageSR 2.0** (AI Upscale), see `vosr.rs` and `kandinsky.rs`.
 //! - **Real-ESRGAN** (Image Trace clean-up) and **Depth Anything V2** (Volumetric Light), see
 //!   `upscale.rs` and `depth.rs`.
 //!
@@ -26,9 +27,17 @@
 #[cfg(not(target_arch = "wasm32"))]
 mod genfill;
 #[cfg(not(target_arch = "wasm32"))]
+mod kandinsky; // fork(ai-upscale): AI Upscale › Creative
+#[cfg(not(target_arch = "wasm32"))]
 mod native;
 #[cfg(not(target_arch = "wasm32"))]
+mod packs; // fork(ai-upscale): models downloaded on request, and stable-diffusion.cpp
+#[cfg(not(target_arch = "wasm32"))]
 mod prep;
+#[cfg(not(target_arch = "wasm32"))]
+mod tiles; // fork(ai-upscale): an image enlarged in tiles
+#[cfg(not(target_arch = "wasm32"))]
+mod vosr; // fork(ai-upscale): AI Upscale › Faithful
 #[cfg(not(target_arch = "wasm32"))]
 mod upscale; // fork(image-trace): AI clean-up for Image Trace
 #[cfg(not(target_arch = "wasm32"))]
@@ -344,6 +353,82 @@ pub fn generate(req: &GenRequest<'_>, cancel: &dyn Fn() -> bool, progress: &dyn 
     }
 }
 
+/// fork(ai-upscale): AI Upscale's two models (docs/fork/ai-upscale.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Upscaler {
+    /// VOSR 2.0: sharp and true to the original.
+    Faithful,
+    /// Kandinsky ImageSR 2.0: draws new detail, more of it the higher the creativity (0–8).
+    Creative { creativity: u32 },
+}
+
+/// fork(ai-upscale): the highest `creativity`.
+pub const MAX_CREATIVITY: u32 = 8;
+
+/// fork(ai-upscale): whether `model` is downloaded (nothing is until [`upscaler_download`]).
+pub fn upscaler_setup(model: Upscaler) -> GenSetup {
+    #[cfg(not(target_arch = "wasm32"))]
+    return upscaler_pack(model).setup();
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = model;
+        GenSetup::Failed("not available in the browser".into())
+    }
+}
+
+/// fork(ai-upscale): starts downloading `model` in the background.
+pub fn upscaler_download(model: Upscaler) {
+    #[cfg(not(target_arch = "wasm32"))]
+    upscaler_pack(model).download();
+    #[cfg(target_arch = "wasm32")]
+    let _ = model;
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn upscaler_pack(model: Upscaler) -> &'static packs::Pack {
+    match model {
+        Upscaler::Faithful => &vosr::PACK,
+        Upscaler::Creative { .. } => &kandinsky::PACK,
+    }
+}
+
+/// fork(ai-upscale): `img` redrawn `scale` (2 or 4) times as wide and high, in tiles, so any size works. The
+/// finished rows go to `sink(first row, rows)` from the top. `skip(x, y, side)` answers whether nothing
+/// shows in a square of `img` (it is then enlarged plainly). `tick` gets the share done; answering false
+/// stops the run with `Failed("cancelled")`.
+pub fn upscaler_run(
+    model: Upscaler,
+    img: Image<'_>,
+    scale: usize,
+    seed: u64,
+    skip: &dyn Fn(usize, usize, usize) -> bool,
+    tick: &dyn Fn(f32) -> bool,
+    sink: &mut dyn FnMut(usize, &[[f32; 3]]),
+) -> Result<(), Error> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if !enabled() {
+            return Err(Error::Off);
+        }
+        let n = img.w.checked_mul(img.h).filter(|n| *n > 0 && img.px.len() >= *n);
+        if n.is_none() || !matches!(scale, 2 | 4) {
+            return Err(Error::Failed("nothing to enlarge".into()));
+        }
+        native::used();
+        let res = match model {
+            Upscaler::Faithful => vosr::upscale(img, scale, seed, skip, tick, sink),
+            Upscaler::Creative { creativity } => kandinsky::upscale(img, scale, creativity, seed, skip, tick, sink),
+        };
+        native::used();
+        res
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (model, img, scale, seed, skip, tick, sink);
+        Err(Error::Off)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -367,5 +452,6 @@ mod tests {
         assert_eq!(segment(img, &Prompt::default()), Err(Error::Off));
         assert_eq!(inpaint(img, &[true; 4]), Err(Error::Off));
         assert_eq!(upscale(img, &|_| true).map(|_| ()), Err(Error::Off));
+        assert_eq!(upscaler_run(Upscaler::Faithful, img, 2, 0, &|_, _, _| false, &|_| true, &mut |_, _| {}), Err(Error::Off));
     }
 }

@@ -290,11 +290,28 @@ pub fn row_label(ui: &mut Ui, label: &str, width: f32) -> Response {
 /// [`slider_row`] on one line, as Photoshop lays out Layer Style: the label in a `label_w` column
 /// ([`row_label`]), the slider, then the value field. The label still scrubs the field.
 pub fn slider_line(ui: &mut Ui, label: &str, label_w: f32, value: &mut f32, range: std::ops::RangeInclusive<f32>, suffix: &str) -> Response {
+    slider_line_with(ui, label, label_w, value, range, suffix, row_label)
+}
+
+/// fork(ai-upscale): [`slider_line`] with the label of our forms ([`super::form_label`], left-aligned).
+pub fn form_slider_line(ui: &mut Ui, label: &str, label_w: f32, value: &mut f32, range: std::ops::RangeInclusive<f32>, suffix: &str) -> Response {
+    slider_line_with(ui, label, label_w, value, range, suffix, super::form_label)
+}
+
+fn slider_line_with(
+    ui: &mut Ui,
+    label: &str,
+    label_w: f32,
+    value: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    suffix: &str,
+    label_ui: fn(&mut Ui, &str, f32) -> Response,
+) -> Response {
     const FIELD_W: f32 = 64.0;
     let mut field = None;
     let s = ui
         .horizontal(|ui| {
-            let l = row_label(ui, label, label_w);
+            let l = label_ui(ui, label, label_w);
             scrub_label_within(ui, &l, f32::INFINITY);
             let w = (ui.available_width() - FIELD_W - ui.spacing().item_spacing.x).max(60.0);
             let s = ui

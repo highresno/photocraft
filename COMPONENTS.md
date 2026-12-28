@@ -29,7 +29,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Concept | Use | Notes |
 |---|---|---|
 | Number field (math allowed) | `widgets/fields.rs`; plain `DragValue` needs `.custom_parser(crate::widgets::parse_num)` | `widgets/numeric_expression.rs` |
-| Slider / slider row | `widgets/slider.rs` `slider`, `slider_row`, `slider_line` | |
+| Slider / slider row | `widgets/slider.rs` `slider`, `slider_row`, `slider_line`, `form_slider_line` (label on the left edge, for our forms) | |
 | 1–10 Darker/Lighter preference slider (5 = default look) | `prefs/prefs_ui/appearance.rs` `level_row` | UI Brightness, Layer Stripes |
 | Dropdown | `widgets/dropdown.rs` `dropdown*` | keyboard type-ahead built in |
 | Toggle, primary button | `widgets/buttons.rs` | |
@@ -51,6 +51,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Section label, hairline, panel footer, pill tab | `widgets/panel.rs` | |
 | Folding group of settings, optional on/off box in its header | `widgets/hr_section.rs` `toggle_section`; `section_header` + `section_open` for a flat list of rows | Lens Flare's groups, Lens Blur's groups; use for any effect's groups |
 | Number with a log slider from 0 (wide pixel ranges) | `widgets/hr_log_row.rs` `log_row` | Blur's strength on the pins (0–1000 px) |
+| Download of an AI model (button with size, progress, Retry) | `hr_genfill_ui.rs` `model_download`; the download itself `photocraft_ml` `packs.rs` `Pack` | Generative Fill, AI Upscale |
 | Tabs that fit any width | `widgets/tab_strip.rs` (`fit`, `overflow_button`) | panel tabs, layout tabs |
 | Tabs you drag to reorder and rename in place | `panels/hr_layout_tabs.rs` | the title bar's layouts |
 | Pixel / Vector switch (title bar) | `panels/hr_mode_switch.rs` `switch`, `widths`, `sides`, `paint` | one look in both places; modes in its `Mode` |

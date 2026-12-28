@@ -125,6 +125,9 @@ pub mod hr_text_art; // fork(pixel-effects): Text Art's glyphs (UPSTREAM.md › 
 pub mod hr_fx_presets; // fork(pixel-effects): presets of the camera and retro effects
 pub mod hr_genfill_cmds; // fork(generative-fill): Generative Fill
 pub(crate) mod hr_genfill_prep; // fork(generative-fill): Generative Fill input (no black frame)
+pub mod hr_upscale_cmds; // fork(ai-upscale): AI Upscale
+pub(crate) mod hr_upscale_layers; // fork(ai-upscale): which pictures of a document it enlarges
+pub(crate) mod hr_upscale_pixels; // fork(ai-upscale): one picture through the model
 pub mod hr_live_async; // fork(live-effects): slow live Effects render in the background
 pub(crate) mod hr_live_job; // fork(live-effects): the one background render of a document's Effects
 pub mod hr_live_draft; // fork(live-effects): rough Effects while dragging

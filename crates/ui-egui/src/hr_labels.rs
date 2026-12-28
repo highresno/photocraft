@@ -184,6 +184,10 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("vector.fx.scribble", &["Scribble", "Sketch"]),
     aka("vector.fx.copyShape", &["Replace Shape", "Symbol"]),
     // Found by Search without a menu place (UPSTREAM.md › Every feature in Search)
+    aka(
+        "image.aiUpscale",
+        &["Generative Upscale", "Super Resolution", "Super Zoom", "Super Scale", "Gigapixel", "Enlarge", "Enhance", "Upscale Image", "Increase Resolution"],
+    ),
     aka("image.generativeFill", &["AI Fill", "Inpaint", "Generate"]),
     aka("layer.effects.applyAll", &["Expand Appearance", "Rasterize Effects", "Flatten Effects"]),
     aka("layer.effects.applyVector", &["Expand Appearance"]),

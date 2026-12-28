@@ -381,6 +381,7 @@ fn open_step_editor(app: &mut PhotocraftApp, command: &str) -> Result<u64, Strin
         crate::sizing::open(app, command).ok_or_else(|| tl!("No document.").into())
     } else if crate::filter_dialog::has_dialog(command)
         || crate::adjust_dialog::has_dialog(command)
+        || command == crate::dialogs::hr_upscale_ui::COMMAND // fork(ai-upscale)
         || (command == crate::equalize_ui::COMMAND && crate::equalize_ui::asks(app))
     {
         Ok(crate::dialogs::open_command_dialog(app, command, &label_of(command)))
