@@ -40,6 +40,31 @@ asks for a round.
 
 ## Local changes
 
+### Pixels or millimetres per file (since 2026-12-29)
+- Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
+- What: the canvas info pill always shows zoom, the active artboard's size in px and in mm, a
+  px | mm switch and the DPI (a click opens Image Size); mode, layers and status still come on
+  hover. The switch changes the unit of rulers, guides, positions, sizes, artboards, corner radii,
+  stroke widths and dashes, pointer readouts and the grid (100 px / 10 mm, each spacing editable in
+  Preferences). Brushes, feather and effects stay px, type stays in its own unit. Each `.imagine`
+  file remembers its unit; new files take New Document's; files without one open in px. In Search:
+  Show Measurements in Pixels / in Millimeters (no shortcut).
+- Why: Magnus (2026-12-29, grill): he makes print files and needs pixels, mm and DPI together.
+  Separate from the Pixel | Vector switch on purpose. Always 1:1, no print scale.
+- How: everything still reads upstream's one setting `unitsAndRulers.rulers`. `hr_units::sync` copies
+  the shown file's `Document::hr_unit` into it and writes a change back to the file, outside
+  history and without an unsaved mark (as Grid overlays). `widgets::length_field` is the field for a
+  length of the drawing.
+- Files: own `ui-egui/src/hr_units.rs`, `ui-egui/src/widgets/hr_length.rs`; `hr_unit` beside
+  `hr_overlays` in `doc/src/lib.rs`, `format/src/{manifest,convert}.rs`, `damage.rs`,
+  `session/history.rs` (`carry_overlays`); `hr_every_px`, `hr_every_mm`, `hr_grid_for` in
+  `engine/src/prefs.rs`; `shell_commands.rs`; ui-egui `canvas/canvas_overlay.rs`, `app/frame.rs`,
+  `prefs/prefs_ui/save.rs`, `dialogs.rs`, `dialogs/new_doc_ui.rs`, `hr_search.rs`, `hr_labels.rs`,
+  `widgets/{fields,hr_segmented}.rs`, and the fields in `tools/` and `panels/` that call
+  `length_field` or `length_text`.
+- On sync: if upstream adds a px-only field for a size, radius or stroke width, use `length_field`;
+  if it stores a unit per document itself, prefer theirs and drop `hr_unit` and `sync`.
+
 ### AI Upscale (since 2026-12-28)
 - Area: [docs/fork/ai-upscale.md](docs/fork/ai-upscale.md)
 - What: Image › AI Upscale… makes the image 2 or 4 times as large with an AI model on this PC.

@@ -155,6 +155,10 @@ pub(crate) fn carry_overlays(from: &Document, to: &mut Arc<Document>) {
     if to.hr_overlays != from.hr_overlays {
         Arc::make_mut(to).hr_overlays = from.hr_overlays.clone();
     }
+    // The file's px/mm likewise (UPSTREAM.md › Pixels or millimetres per file).
+    if to.hr_unit != from.hr_unit {
+        Arc::make_mut(to).hr_unit.clone_from(&from.hr_unit);
+    }
 }
 
 /// History Options › Make Layer Visibility Changes Undoable off: showing or hiding a layer is not

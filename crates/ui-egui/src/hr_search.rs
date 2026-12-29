@@ -181,6 +181,10 @@ pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, par
         hr_mode_switch::set_mode(app, m);
         return Some(Ok(json!({"mode": m.label()})));
     }
+    // fork(guides-fields-text): the px/mm switch.
+    if let Some(u) = crate::hr_units::from_command(id) {
+        return Some(crate::hr_units::set(app, u));
+    }
     if !params.as_object().is_none_or(serde_json::Map::is_empty) {
         return None;
     }
@@ -203,12 +207,12 @@ pub(crate) fn invoke(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, par
 
 /// Whether the shell's mode command or Color Picker `id` can run (always), or `None` for other ids.
 pub(crate) fn is_enabled(id: &str) -> Option<bool> {
-    (id == COLOR_PICKER || Mode::from_command(id).is_some()).then_some(true)
+    (id == COLOR_PICKER || Mode::from_command(id).is_some() || crate::hr_units::from_command(id).is_some()).then_some(true)
 }
 
 /// The tick of mode command `id`: on while that mode is current.
 pub(crate) fn checked(app: &PhotocraftApp, id: &str) -> Option<bool> {
-    Mode::from_command(id).map(|m| hr_mode_switch::mode(app) == m)
+    Mode::from_command(id).map(|m| hr_mode_switch::mode(app) == m).or_else(|| crate::hr_units::from_command(id).map(|u| crate::hr_units::current(app) == u))
 }
 
 #[cfg(test)]

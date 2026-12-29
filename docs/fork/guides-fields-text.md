@@ -49,6 +49,10 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   file unsaved (they are saved with the next save); undo never takes them back.
 - The Crop tool's overlay menu (and O) has the same list, Center Cross and Corner Diagonals
   included.
+- **px | mm.** The canvas info pill shows the active artboard's size in px and mm, a px | mm switch
+  and the DPI (click: Image Size). Rulers, guides, positions, sizes, corner radii, stroke widths
+  and the grid follow it; brushes, feather, effects and type do not. Each file remembers its unit;
+  files without one open in px. (UPSTREAM.md › Pixels or millimetres per file)
 - Search (Ctrl+Space) finds these by other apps' names: Bleed, Trim Marks, Area Type, Point
   Type, Text Box, Edit Guide, Rule of Thirds, Safe Margins, Title Safe, Crosshair, Phi Grid,
   Fibonacci Spiral, Aspect Ratio Guide, Passepartout, TikTok Safe Zone, Custom Overlay…
@@ -117,6 +121,12 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   `panels/hr_overlays_popout.rs`, its edits as `view.overlays.set` patches and the toggle
   commands; Choose Image… is a file picker then `view.overlays.image`.
 
+- **px | mm.** `hr_units.rs` `sync` (once a frame, from `prefs_ui::tick`) keeps upstream's setting
+  `unitsAndRulers.rulers` and the shown file's `Document::hr_unit` equal: a file that comes up
+  gives the setting its unit, a changed setting is written to the file (no history, not unsaved).
+  Readers use the setting as before. `widgets/hr_length.rs` `length_field` / `length_text` show a
+  px value in that unit; `grid_in` swaps the grid's spacing. `sync` is off in tests.
+
 ## Files
 
 - **Own files** (delete on removal):
@@ -128,6 +138,7 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   - `crates/engine/src/cmd/hr_overlay_cmds.rs` - `view.overlays.*`, `view.overlay.*` commands.
   - `crates/ui-egui/src/canvas/hr_overlays.rs` - drawing.
   - `crates/ui-egui/src/panels/hr_overlays_popout.rs` - the Grid popout.
+  - `crates/ui-egui/src/hr_units.rs`, `crates/ui-egui/src/widgets/hr_length.rs` - px | mm.
   - `assets/icons/crop-overlay-center.svg`, `crop-overlay-center-diagonal.svg`.
 - **Hook points in upstream files** (`git grep -n "fork(guides-fields-text)"`):
   - `crates/engine/src/cmd/edit_cmds.rs` - `new_bleed_guides` and its `spec!` after `view.newGuide`.

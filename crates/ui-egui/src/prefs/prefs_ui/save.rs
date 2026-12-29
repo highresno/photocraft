@@ -8,6 +8,7 @@ pub fn tick(app: &mut PhotocraftApp, ctx: &egui::Context) {
         load(app);
     }
     recovery(app);
+    crate::hr_units::sync(app); // fork(guides-fields-text): the shown file's own px/mm
     sync_rulers(app);
     sync_display_scale(app, ctx);
     sync_appearance(app, ctx);

@@ -310,15 +310,13 @@ pub(crate) fn align_panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                     }
                 }
                 ui.add_space(4.0);
-                let mut v = spacing;
+                let mut v = spacing as f32;
                 let r = ui
-                    .add_enabled(
-                        keyed,
-                        egui::DragValue::new(&mut v).range(0.0..=100_000.0).speed(0.5).max_decimals(2).suffix(" px").custom_parser(crate::widgets::parse_num),
-                    )
+                    .add_enabled_ui(keyed, |ui| crate::widgets::length_field(ui, &mut v, 0.0..=100_000.0, 66.0)) // the file's px/mm
+                    .inner
                     .on_hover_text(tl!("Spacing from the key object"));
                 if r.changed() {
-                    put(ui, "align-spacing", v);
+                    put(ui, "align-spacing", f64::from(v));
                 }
             });
         });

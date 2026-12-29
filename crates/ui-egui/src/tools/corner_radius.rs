@@ -314,7 +314,7 @@ pub fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn([f64; 
     if let Some(r) = drag.and_then(dragged_radius)
         && let Some(at) = painter.ctx().input(|i| i.pointer.hover_pos())
     {
-        crate::canvas::draw_value_readout(app, painter.ctx(), "corner-radius-readout", at, ["R:"], [format!("{r:.1} px")]);
+        crate::canvas::draw_value_readout(app, painter.ctx(), "corner-radius-readout", at, ["R:"], [crate::widgets::length_text(painter.ctx(), r, 1)]);
     }
     let z = zoom(app);
     for t in targets(app) {

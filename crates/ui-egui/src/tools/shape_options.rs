@@ -116,7 +116,7 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
                 Some(photocraft_doc::LiveShape::Rect { radii, .. }) => radii[0] as f32,
                 _ => o.corner_radius,
             };
-            if crate::widgets::value_field(ui, &mut r, 0.0..=10000.0, "px", 62.0).changed() {
+            if crate::widgets::length_field(ui, &mut r, 0.0..=10000.0, 62.0).changed() {
                 o.corner_radius = r;
                 let rf = r as f64;
                 edit = Some(json!({"radii": [rf, rf, rf, rf], "coalesce": key("radius")}));
@@ -133,7 +133,7 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
         Tool::Line => {
             crate::widgets::vline(ui, 22.0);
             lbl(ui, tl!("Weight:"));
-            crate::widgets::value_field(ui, &mut o.line_weight, 1.0..=1000.0, "px", 58.0);
+            crate::widgets::length_field(ui, &mut o.line_weight, 1.0..=1000.0, 58.0);
         }
         Tool::CustomShape => {
             crate::widgets::vline(ui, 22.0);
@@ -144,7 +144,7 @@ pub(crate) fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool
                 crate::widgets::vline(ui, 22.0);
                 lbl(ui, tl!("Radius:"));
                 let mut r = radii[0] as f32;
-                if crate::widgets::value_field(ui, &mut r, 0.0..=10000.0, "px", 62.0).changed() {
+                if crate::widgets::length_field(ui, &mut r, 0.0..=10000.0, 62.0).changed() {
                     o.corner_radius = r;
                     let rf = r as f64;
                     edit = Some(json!({"radii": [rf, rf, rf, rf], "coalesce": key("radius")}));

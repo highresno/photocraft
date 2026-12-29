@@ -173,7 +173,7 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: &Layer) {
     // too.
     let num = |ui: &mut egui::Ui, label: &str, name: &str, v: &mut f32, range: std::ops::RangeInclusive<f32>| -> bool {
         ui.label(egui::RichText::new(tl!(&label)).color(t.text_dim).size(12.0));
-        crate::widgets::value_field(ui, v, range, "px", 64.0).accessible_name(name).changed()
+        crate::widgets::length_field(ui, v, range, 64.0).accessible_name(name).changed()
     };
     let r = a.rect;
     ui.horizontal(|ui| {

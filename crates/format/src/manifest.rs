@@ -97,6 +97,10 @@ pub struct DocM {
     pub hr_overlays: photocraft_doc::hr_overlays::Overlays,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hr_overlay_image: Option<Hash>,
+    /// fork(guides-fields-text): the unit the file is measured in (UPSTREAM.md › Pixels or
+    /// millimetres per file); absent = pixels.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hr_unit: String,
     /// fork(layers-panel): the selected layers, the active one first; missing in older files.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hr_selected: Vec<u64>,

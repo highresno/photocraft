@@ -1023,6 +1023,11 @@ pub struct GuidesGridAndSlices {
     pub subdivisions: u32,
     pub slice_color: String,
     pub show_slice_numbers: bool,
+    /// fork(guides-fields-text): the grid follows the file's px/mm (UPSTREAM.md › Pixels or millimetres
+    /// per file): the spacing kept for each, and the unit the grid was last switched to.
+    pub hr_every_px: f64,
+    pub hr_every_mm: f64,
+    pub hr_grid_for: Option<Unit>,
 }
 
 impl Default for GuidesGridAndSlices {
@@ -1038,6 +1043,9 @@ impl Default for GuidesGridAndSlices {
             subdivisions: 4,
             slice_color: "#38b5ff".into(),
             show_slice_numbers: true,
+            hr_every_px: 100.0,
+            hr_every_mm: 10.0,
+            hr_grid_for: None,
         }
     }
 }

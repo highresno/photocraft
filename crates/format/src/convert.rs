@@ -309,6 +309,7 @@ pub(crate) fn doc_m(d: &Document, sink: &mut dyn Sink) -> Result<DocM> {
         text_styles: d.text_styles.clone(),
         hr_overlays: d.hr_overlays.clone(), // fork(guides-fields-text): UPSTREAM.md › Grid overlays
         hr_overlay_image: d.hr_overlays.image.as_ref().filter(|i| !i.bytes.is_empty()).map(|i| sink.blob(&i.bytes)),
+        hr_unit: d.hr_unit.clone(), // fork(guides-fields-text)
         slices: d.slices.clone(),
         hr_selected: d.hr_selected.iter().map(|id| id.0).collect(), // fork(layers-panel)
     })
@@ -821,6 +822,8 @@ impl Loader<'_> {
             variables,
             timeline: m.timeline.clone(),
             file_encoding: m.file_encoding,
+            // fork(guides-fields-text): a unit name is a few letters; anything longer is not one.
+            hr_unit: if m.hr_unit.len() <= 16 { m.hr_unit.clone() } else { String::new() },
             hr_overlays: self.hr_overlays(m)?, // fork(guides-fields-text): UPSTREAM.md › Grid overlays
             hr_selected: m.hr_selected.iter().filter_map(|raw| if self.preserve_ids { Some(LayerId(*raw)) } else { self.id_map.get(raw).copied() }).collect(), // fork(layers-panel)
             hr_origin: [0, 0], // fork(artboards): not saved (UPSTREAM.md › Artboards past the top and left)

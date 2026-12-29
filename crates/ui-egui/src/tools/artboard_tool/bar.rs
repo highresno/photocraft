@@ -253,9 +253,9 @@ pub fn size_group(app: &mut PhotocraftApp, ui: &mut egui::Ui, board: Option<(Lay
         }
     }
     ui.label(egui::RichText::new(tl!("W")).color(t.text_dim));
-    let cw = crate::widgets::value_field(ui, &mut w, 1.0..=MAX_SIDE, "px", 64.0).accessible_name(tl!("Width")).changed();
+    let cw = crate::widgets::length_field(ui, &mut w, 1.0..=MAX_SIDE, 64.0).accessible_name(tl!("Width")).changed();
     ui.label(egui::RichText::new(tl!("H")).color(t.text_dim));
-    let ch = crate::widgets::value_field(ui, &mut h, 1.0..=MAX_SIDE, "px", 64.0).accessible_name(tl!("Height")).changed();
+    let ch = crate::widgets::length_field(ui, &mut h, 1.0..=MAX_SIDE, 64.0).accessible_name(tl!("Height")).changed();
     if cw || ch {
         if board.is_some() {
             edit = Some(json!({"layer": id.0, "width": w.round(), "height": h.round(), "coalesce": format!("artboard-tool-wh-{}", id.0)}));

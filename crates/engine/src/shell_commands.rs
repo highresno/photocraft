@@ -80,6 +80,9 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     // fork(search-names): the Pixel / Vector switch as commands, for Search and shortcuts (UPSTREAM.md › Every feature in Search).
     ("view.hrPixelMode", "Pixel Mode", &[], None),
     ("view.hrVectorMode", "Vector Mode", &[], None),
+    // fork(guides-fields-text): the px/mm switch as commands (UPSTREAM.md › Pixels or millimetres per file).
+    ("view.hrUnitPixels", "Show Measurements in Pixels", &[], None),
+    ("view.hrUnitMillimeters", "Show Measurements in Millimeters", &[], None),
     ("window.hrLooksLibrary", "Looks Library", &[], None), // fork(live-effects): UPSTREAM.md › Looks
     ("window.toggle.options", "Options", &["Window"], None),
     ("window.toggle.contextualTaskBar", "Contextual Task Bar", &["Window"], None),

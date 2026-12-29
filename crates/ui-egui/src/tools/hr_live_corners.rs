@@ -279,7 +279,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
             crate::vector_ui::draw_outline(painter, &p, to_scr, accent);
         }
         if let Some(at) = painter.ctx().input(|i| i.pointer.hover_pos()) {
-            crate::canvas::draw_value_readout(app, painter.ctx(), "hr-live-corners-readout", at, ["R:"], [format!("{r:.1} px")]);
+            crate::canvas::draw_value_readout(app, painter.ctx(), "hr-live-corners-readout", at, ["R:"], [crate::widgets::length_text(painter.ctx(), r, 1)]);
         }
     }
     let z = zoom(app);
@@ -299,7 +299,7 @@ pub(crate) fn options_field(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     crate::panels::opt_label(ui, tl!("Corner:"));
     let shown = (0..a.corners.len()).filter_map(|i| a.corner(i).map(|c| c.radius(a.radius_of(i)))).fold(0.0, f64::max);
     let mut v = shown as f32;
-    if crate::widgets::value_field(ui, &mut v, 0.0..=10000.0, "px", 62.0).accessible_name(tl!("Corner radius")).changed() {
+    if crate::widgets::length_field(ui, &mut v, 0.0..=10000.0, 62.0).accessible_name(tl!("Corner radius")).changed() {
         let key = state()
             .record
             .as_ref()

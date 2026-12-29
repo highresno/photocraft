@@ -37,8 +37,8 @@ Slug: `shell` · Code tag: `fork(shell)` · Last reviewed: 2026-12-12
 - **Preferences apply instantly.** Every change applies and saves at once; one Close button.
   (Preferences apply instantly)
 - **Canvas fills the window.** No scrollbars, no status bar row: a small pill at the canvas's
-  bottom-left shows zoom % and, on hover (or 2 s after a new message), mode, size, layers, status
-  and jobs; a Fit on Screen icon at the bottom-right. Both stay inside the rulers
+  bottom-left shows zoom %, size in px and mm, the px | mm switch and DPI (see
+  `guides-fields-text`) and, on hover (or 2 s after a new message), mode, layers, status and jobs; a Fit on Screen icon at the bottom-right. Both stay inside the rulers
   (`rulers::content_rect`), never on top of them. Window › Status Bar hides both.
   (Canvas fills the window: no scrollbars, floating info)
 

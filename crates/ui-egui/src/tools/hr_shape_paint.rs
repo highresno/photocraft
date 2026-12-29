@@ -427,10 +427,10 @@ pub(crate) fn mixed_width(app: &PhotocraftApp) -> bool {
 /// selected shape's width (through [`edit_all`] at the caller).
 pub(crate) fn width_field(ui: &mut egui::Ui, value: &mut f32, range: std::ops::RangeInclusive<f32>, width: f32, mixed: bool) -> egui::Response {
     if !mixed {
-        return crate::widgets::value_field(ui, value, range, "px", width);
+        return crate::widgets::length_field(ui, value, range, width);
     }
     let mut v = 0.0;
-    let r = crate::widgets::value_field_prec_blank(ui, &mut v, range, "px", width, 2);
+    let r = crate::widgets::length_field_blank(ui, &mut v, range, width);
     if r.changed() {
         *value = v;
     }

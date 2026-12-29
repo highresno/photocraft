@@ -2,7 +2,7 @@
 //!
 //! The status bar's contents (zoom field, colour mode and depth, size, layer count, status
 //! messages, background jobs) float in a small pill at the canvas's bottom-left corner, and it
-//! shrinks to just the zoom % by itself, showing the rest while the pointer is over it. Fit is
+//! shrinks to the zoom %, the sizes, px/mm and the DPI by itself, showing the rest while the pointer is over it. Fit is
 //! a single icon at the bottom-right corner. Neither takes a row away from the canvas. Window › Status Bar still shows or hides them.
 
 use egui::{Align2, CornerRadius, Id, Margin, Rect, RichText, Stroke, vec2};
@@ -39,7 +39,7 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
     let area_id = Id::unique("fork-canvas-info");
     let now = ctx.input(|i| i.time);
     // All of it while the pointer is over it (or the zoom field is being edited), and for a moment
-    // after a new status message; otherwise only the zoom %.
+    // after a new status message; otherwise only the zoom and the sizes.
     let hovered = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| ctx.memory(|m| m.area_rect(area_id)).is_some_and(|r| r.expand(4.0).contains(p)));
     let watch = app.ui.status.clone();
     let watch_id = Id::unique("fork-canvas-info-watch");
@@ -69,8 +69,7 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
                 if let Some(i) = active
                     && let Some(st) = app.session.active()
                 {
-                    let (w, h, mode, bits, layers) =
-                        (st.doc.size.width, st.doc.size.height, crate::canvas::mode_label(&st.doc), st.doc.depth.bits(), st.doc.layer_count());
+                    let (mode, bits, layers) = (crate::canvas::mode_label(&st.doc), st.doc.depth.bits(), st.doc.layer_count());
                     let mut pct = app.ui.views[i].zoom * 100.0;
                     let field =
                         widgets::compact_wrapping_value_field(ui, &mut pct, crate::zoom_levels::percent_range(&app.ui.views[i]), "%", vec2(64.0, CONTROL_H))
@@ -80,8 +79,12 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
                         let animated = app.session.prefs().general.animated_zoom;
                         crate::zoom_levels::set_from_field(&mut app.ui.views[i], field.dragged() || field.drag_started(), pct, animated);
                     }
+                    // fork(guides-fields-text): both sizes, the px/mm switch and the DPI always show
+                    // (UPSTREAM.md › Pixels or millimetres per file).
+                    widgets::vline(ui, 14.0);
+                    crate::hr_units::pill(app, ui, CONTROL_H);
                     if collapsed {
-                        // Only the zoom (and background work) until the pointer comes over it.
+                        // Only the zoom, the sizes (and background work) until the pointer comes over it.
                         if app.session.has_jobs() {
                             crate::jobs_ui::status_progress(app, ui);
                         }
@@ -90,8 +93,6 @@ pub fn show(app: &mut PhotocraftApp, ui: &egui::Ui, rect: Rect) {
                     let dim = |s: String| RichText::new(s).color(t.text_dim).size(12.0);
                     widgets::vline(ui, 14.0);
                     ui.label(dim(format!("{mode} · {bits} bit")));
-                    widgets::vline(ui, 14.0);
-                    ui.label(dim(format!("{w} × {h} px")));
                     widgets::vline(ui, 14.0);
                     ui.label(dim(crate::i18n::trn(crate::i18n::current(), layers as u64, "{n} layer", "{n} layers")));
                 }

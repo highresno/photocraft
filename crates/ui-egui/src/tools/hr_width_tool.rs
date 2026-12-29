@@ -301,15 +301,13 @@ fn remove_picked(app: &mut PhotocraftApp) {
 }
 
 /// The width at a point as text: one number, or both sides when they differ.
-fn width_text(s: &Shape, (l, r): (f64, f64)) -> String {
-    let px = |v: f64| {
-        let v = format!("{v:.1}");
-        v.strip_suffix(".0").map_or(v.clone(), str::to_string)
-    };
+fn width_text(ctx: &egui::Context, s: &Shape, (l, r): (f64, f64)) -> String {
+    // fork(guides-fields-text): in the file's px/mm.
+    let text = |v: f64| crate::widgets::length_text(ctx, v, 1);
     if s.one_sided() || (l - r).abs() * s.half() < 0.05 {
-        format!("{} px", px((l + r) * s.half()))
+        text((l + r) * s.half())
     } else {
-        format!("{} | {} px", px(l * s.half()), px(r * s.half()))
+        format!("{} | {}", text(l * s.half()), text(r * s.half()))
     }
 }
 
@@ -383,7 +381,7 @@ pub(crate) fn draw(app: &PhotocraftApp, painter: &egui::Painter, to_scr: &dyn Fn
         && let Some(sp) = s.path.subpaths.get(pick.sub)
         && let Some(profile) = s.profiles().get(pick.sub)
     {
-        let w = width_text(&s, profile.curve(sp.closed).at(pick.t));
+        let w = width_text(painter.ctx(), &s, profile.curve(sp.closed).at(pick.t));
         crate::canvas::draw_value_readout(app, painter.ctx(), "hr-width-readout", to_scr(p), ["Width:"], [w]);
     }
 }
@@ -401,7 +399,11 @@ pub(crate) fn options(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
         let mut field = |ui: &mut egui::Ui, label: &'static str, name: &'static str, value: f64, max: f32, suffix: &str| {
             ui.label(tl!(label));
             let mut v = value as f32;
-            let resp = crate::widgets::value_field_named(ui, tl!(name), &mut v, 0.0..=max, suffix, 60.0);
+            let resp = if suffix == "px" {
+                crate::widgets::length_field_named(ui, tl!(name), &mut v, 0.0..=max, 60.0) // the file's px/mm
+            } else {
+                crate::widgets::value_field_named(ui, tl!(name), &mut v, 0.0..=max, suffix, 60.0)
+            };
             if resp.drag_started() || resp.gained_focus() {
                 let id = egui::Id::unique("hr-width-options-step");
                 ui.data_mut(|d| *d.get_temp_mut_or_default::<u64>(id) += 1);

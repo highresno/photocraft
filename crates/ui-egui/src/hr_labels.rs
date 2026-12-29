@@ -194,6 +194,9 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("vector.paintInside", &["Draw Inside", "Clip Inside"]),
     aka("path.join", &["Join Paths", "Connect"]),
     aka("path.cutAtAnchors", &["Split Path", "Break"]),
+    // fork(guides-fields-text): the px/mm switch
+    aka("view.hrUnitPixels", &["Units", "Ruler Units", "Measurement Units", "px", "Unit Pixels"]),
+    aka("view.hrUnitMillimeters", &["Units", "Ruler Units", "Measurement Units", "mm", "Millimetres", "Print Units"]),
     aka("view.hrPixelMode", &["Pixel Tools", "Raster Mode", "Pixel Persona"]),
     aka("view.hrVectorMode", &["Vector Tools", "Illustrator Mode", "Designer Persona"]),
     // Toolbar and tool switching (docs/fork/toolbar.md)

@@ -17,6 +17,9 @@ use crate::tools::hr_shape_paint::edit_each;
 /// Vector's pixel weight presets (`panels/stroke.rs` PX_PRESETS).
 const PRESETS: [f64; 16] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 24.0, 48.0];
 
+/// The presets of a file measured in millimetres.
+const MM_PRESETS: [f64; 12] = [0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 10.0, 20.0];
+
 const CAPS: [(LineCap, &str, &str, &str); 3] = [
     (LineCap::Butt, "butt", "dc-cap-butt", "Butt Cap"),
     (LineCap::Round, "round", "dc-cap-round", "Round Cap"),
@@ -91,19 +94,33 @@ fn set_stroke(app: &mut PhotocraftApp, targets: &[Target], fields: Value, key: &
 /// A number field that accepts math (Magnus's rule for every number field). Returns the new
 /// value and whether a gesture started this frame.
 fn number(ui: &mut Ui, value: f64, range: std::ops::RangeInclusive<f64>, suffix: &str, speed: f64, enabled: bool) -> (Option<f64>, bool) {
-    number_mixed(ui, value, range, suffix, speed, enabled, false)
+    let mut v = value;
+    let d = egui::DragValue::new(&mut v).range(range).suffix(suffix).speed(speed).max_decimals(2).custom_parser(crate::widgets::parse_num);
+    let r = ui.add_enabled(enabled, d);
+    let starts = r.drag_started() || r.gained_focus();
+    (r.changed().then_some(v), starts)
 }
 
-/// [`number`] that shows "—" while `mixed` (the selected shapes differ), until it is changed.
-fn number_mixed(ui: &mut Ui, value: f64, range: std::ops::RangeInclusive<f64>, suffix: &str, speed: f64, enabled: bool, mixed: bool) -> (Option<f64>, bool) {
-    let mut v = value;
-    let mut d = egui::DragValue::new(&mut v).range(range).suffix(suffix).speed(speed).max_decimals(2).custom_parser(crate::widgets::parse_num);
+/// [`number`] for a length in px, shown and typed in the file's px/mm (UPSTREAM.md › Pixels or
+/// millimetres per file); "—" while `mixed` (the selected shapes differ), until it is changed.
+fn length(ui: &mut Ui, px: f64, range: std::ops::RangeInclusive<f64>, suffix: bool, enabled: bool, mixed: bool) -> (Option<f64>, bool) {
+    let u = crate::widgets::length_units(ui.ctx());
+    let text = if suffix { format!(" {}", u.unit.suffix()) } else { String::new() };
+    let speed = if u.unit == photocraft_engine::prefs::Unit::Pixels { 0.1 } else { 0.02 };
+    let mut v = u.shown(px);
+    let units = crate::numeric_expression::Units { unit: Some(u.unit), suffix: u.unit.suffix(), dpi: u.dpi, ppi: u.ppi, extent: None };
+    let mut d = egui::DragValue::new(&mut v)
+        .range(u.shown(*range.start())..=u.shown(*range.end()))
+        .suffix(text)
+        .speed(speed)
+        .max_decimals(2)
+        .custom_parser(move |s| crate::widgets::parse_num_in(s, units));
     if mixed {
         d = d.custom_formatter(|_, _| "—".to_string());
     }
     let r = ui.add_enabled(enabled, d);
     let starts = r.drag_started() || r.gained_focus();
-    (r.changed().then_some(v), starts)
+    (r.changed().then(|| u.px(v)), starts)
 }
 
 fn toggle(ui: &mut Ui, icon: &str, on: bool, tip: &str, enabled: bool) -> bool {
@@ -162,14 +179,18 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
         // Weight with Vector's preset list.
         label(ui, tl!("Weight:"));
         ui.horizontal(|ui| {
-            let (v, starts) = number_mixed(ui, f64::from(s.width), 0.0..=1000.0, " px", 0.1, enabled, mixed_weight);
+            let (v, starts) = length(ui, f64::from(s.width), 0.0..=1000.0, true, enabled, mixed_weight);
             let key = gesture_key(ui, "weight", starts);
             let mut picked = v;
             ui.add_enabled_ui(enabled, |ui| {
                 ui.menu_button("▾", |ui| {
-                    for p in PRESETS {
-                        if ui.button(format!("{p} px")).clicked() {
-                            picked = Some(p);
+                    let u = crate::widgets::length_units(ui.ctx());
+                    let list = if u.unit == photocraft_engine::prefs::Unit::Millimeters { &MM_PRESETS[..] } else { &PRESETS[..] };
+                    // Any other unit keeps the pixel list.
+                    let u = if u.unit == photocraft_engine::prefs::Unit::Millimeters { u } else { crate::widgets::FieldUnits { unit: photocraft_engine::prefs::Unit::Pixels, ..u } };
+                    for p in list {
+                        if ui.button(format!("{p} {}", u.unit.suffix())).clicked() {
+                            picked = Some(u.px(*p));
                             ui.close();
                         }
                     }
@@ -245,7 +266,7 @@ pub(crate) fn stroke_panel(app: &mut PhotocraftApp, ui: &mut Ui) {
         egui::Grid::new("hr-stroke-dashes").num_columns(6).spacing(egui::vec2(4.0, 2.0)).show(ui, |ui| {
             for (i, v) in px.iter_mut().enumerate() {
                 ui.vertical(|ui| {
-                    let (n, st) = number(ui, *v, 0.0..=10000.0, "", 0.2, enabled);
+                    let (n, st) = length(ui, *v, 0.0..=10000.0, false, enabled, false);
                     starts |= st;
                     if let Some(n) = n {
                         *v = n;
@@ -287,13 +308,13 @@ fn set_weight(app: &mut PhotocraftApp, targets: &[Target], w: f64, key: &str) {
     report(app, r);
 }
 
-/// Arrowheads for line shapes: start and end on or off, swap, and their width and length scale.
+/// Arrowheads for line shapes: start and end on or off, swap, and the head's width and length (px, whatever the weight).
 fn arrowheads(app: &mut PhotocraftApp, ui: &mut Ui, targets: &[Target]) {
     let lines: Vec<&Target> = targets.iter().filter(|t| t.line.is_some()).collect();
     if lines.is_empty() {
         return;
     }
-    let (start, end, width, length) = match lines.first().and_then(|t| t.line.as_ref()) {
+    let (start, end, width, head) = match lines.first().and_then(|t| t.line.as_ref()) {
         Some(LiveShape::ArrowLine { start, end, width, length, .. }) => (*start, *end, *width, *length),
         _ => (false, false, 52.0, 50.0),
     };
@@ -318,11 +339,11 @@ fn arrowheads(app: &mut PhotocraftApp, ui: &mut Ui, targets: &[Target]) {
             }
         });
         ui.end_row();
-        label(ui, tl!("Scale:"));
+        label(ui, tl!("Size:"));
         ui.horizontal(|ui| {
             let on = start || end;
-            let (w, s1) = number(ui, width, 1.0..=4096.0, "%", 1.0, on);
-            let (l, s2) = number(ui, length, 1.0..=4096.0, "%", 1.0, on);
+            let (w, s1) = length(ui, width, 1.0..=4096.0, true, on, false);
+            let (l, s2) = length(ui, head, 1.0..=4096.0, true, on, false);
             let key = gesture_key(ui, "arrowScale", s1 || s2);
             if let Some(w) = w {
                 edit_lines(app, &lines, json!({"arrowWidth": w}), &key);

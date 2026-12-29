@@ -1390,3 +1390,15 @@ fn file_encoding_source_images_roundtrips_and_defaults_when_absent() {
         assert_eq!(old.file_encoding, photocraft_doc::FileEncoding { jpeg_quality: Some(80), ..Default::default() });
     }
 }
+
+/// fork(guides-fields-text): a file keeps the unit it is measured in; a hostile name is dropped.
+#[test]
+fn the_files_unit_survives() {
+    let mut doc = Document::new("Print", photocraft_geom::Size::new(4, 3), ColorMode::Rgb, SampleType::U8);
+    let unit = |doc: &Document| load_from_bytes(&save_to_bytes(doc, &SaveOptions::default()).unwrap()).unwrap().hr_unit;
+    assert_eq!(unit(&doc), "");
+    doc.hr_unit = "mm".into();
+    assert_eq!(unit(&doc), "mm");
+    doc.hr_unit = "m".repeat(5000);
+    assert_eq!(unit(&doc), "");
+}

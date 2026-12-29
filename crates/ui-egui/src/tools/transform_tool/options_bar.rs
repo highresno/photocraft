@@ -401,10 +401,10 @@ pub(crate) fn position_size_fields(app: &mut PhotocraftApp, ui: &mut egui::Ui, t
     let mut px = shown[0] as f32;
     let mut py = shown[1] as f32;
     lbl(ui, "X:");
-    let rx = crate::widgets::value_field(ui, &mut px, -POSITION_LIMIT_PX..=POSITION_LIMIT_PX, "px", 72.0).accessible_name("X");
+    let rx = crate::widgets::length_field(ui, &mut px, -POSITION_LIMIT_PX..=POSITION_LIMIT_PX, 72.0).accessible_name("X");
     relative_position_toggle(ui, &mut app.ui.tool_options.transform_relative_position);
     lbl(ui, "Y:");
-    let ry = crate::widgets::value_field(ui, &mut py, -POSITION_LIMIT_PX..=POSITION_LIMIT_PX, "px", 72.0).accessible_name("Y");
+    let ry = crate::widgets::length_field(ui, &mut py, -POSITION_LIMIT_PX..=POSITION_LIMIT_PX, 72.0).accessible_name("Y");
     if (rx.changed() || ry.changed())
         && let Some(s) = app.ui.transform.as_mut()
     {

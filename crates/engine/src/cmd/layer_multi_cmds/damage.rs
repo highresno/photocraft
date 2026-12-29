@@ -276,6 +276,7 @@ fn doc_pixels_equal(a: &Document, b: &Document) -> bool {
         file_encoding: _,
         hr_origin: _,
         hr_overlays: _, // fork(guides-fields-text): a view aid, never pixels
+        hr_unit: _,     // fork(guides-fields-text): likewise
         hr_selected: _, // fork(layers-panel)
     } = a;
     *size == b.size
@@ -427,6 +428,7 @@ pub fn selection_only_change(a: &Document, b: &Document) -> bool {
         file_encoding,
         hr_origin,
         hr_overlays: _, // fork(guides-fields-text): outside history and the saved state
+        hr_unit: _,     // fork(guides-fields-text): likewise
         hr_selected: _, // fork(layers-panel)
     } = a;
     // The ignored fields above are the pixel ones `pixels_equal_with` already compares.

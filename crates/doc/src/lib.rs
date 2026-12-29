@@ -1131,6 +1131,10 @@ pub struct Document {
     /// fork(guides-fields-text): the overlays Grid shows (UPSTREAM.md › Grid overlays). Saved with the
     /// file; outside history (undo keeps the current ones, see `Session::undo`).
     pub hr_overlays: hr_overlays::Overlays,
+    /// fork(guides-fields-text): the unit this file is measured in, by `prefs::Unit` name (`"mm"`);
+    /// empty = pixels. A view aid like `hr_overlays`: saved, outside history, never unsaved
+    /// (UPSTREAM.md › Pixels or millimetres per file).
+    pub hr_unit: String,
     /// fork(layers-panel): the selected layers as the file was saved, the active one first. Filled in
     /// only for a save (`DocState::doc_to_save`) and emptied when the file opens; no part of an edit.
     pub hr_selected: Vec<LayerId>,
@@ -1211,6 +1215,7 @@ impl Document {
             file_encoding: FileEncoding::default(),
             hr_origin: [0, 0],
             hr_overlays: hr_overlays::Overlays::default(),
+            hr_unit: String::new(),
             hr_selected: Vec::new(),
         }
     }

@@ -216,7 +216,13 @@ fn drag_offset(app: &PhotocraftApp) -> Option<(i32, i32)> {
 pub(crate) fn offset_readout(app: &PhotocraftApp) -> Option<[String; 2]> {
     app.drag.as_ref().filter(|d| d.points.len() > 1)?;
     let (dx, dy) = drag_offset(app)?;
-    Some([dx, dy].map(|v| format!("{v} px")))
+    let ur = &app.session.prefs().units_and_rulers;
+    // fork(guides-fields-text): in the file's px/mm, as Free Transform's.
+    if matches!(ur.rulers, photocraft_engine::prefs::Unit::Pixels | photocraft_engine::prefs::Unit::Percent) {
+        return Some([dx, dy].map(|v| format!("{v} px")));
+    }
+    let dpi = app.session.active().map_or(72.0, |d| f64::from(d.doc.resolution_dpi));
+    Some([dx, dy].map(|v| format!("{} {}", ur.format(f64::from(v), dpi, 1.0), ur.rulers.suffix())))
 }
 
 /// The document to show while a Move drag is under way on document `idx`: the moving layers at

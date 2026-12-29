@@ -623,7 +623,7 @@ fn stroke_controls(ui: &mut egui::Ui, value: &mut Option<photocraft_doc::ShapeSt
             let [r, g, b, _] = swatch.to_srgba_unmultiplied().map(|v| f32::from(v) / 255.0);
             s.paint = photocraft_doc::Fill::Solid(photocraft_doc::Color::rgba(r, g, b, c.alpha));
         }
-        crate::widgets::value_field_named(ui, tl!("Stroke:"), &mut s.width, 0.0..=1000.0, "px", 58.0);
+        crate::widgets::length_field_named(ui, tl!("Stroke:"), &mut s.width, 0.0..=1000.0, 58.0);
         craft_ui::ComboBox::from_id_salt("frame-stroke-align")
             .selected_text(match s.align {
                 photocraft_doc::StrokeAlign::Inside => tl!("Inside"),
@@ -709,7 +709,7 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer) {
         for (i, label) in [(0, tl!("W")), (1, tl!("H"))] {
             ui.label(label);
             if let Some(v) = values.get_mut(i) {
-                changed |= crate::widgets::value_field_named(ui, label, v, 1.0..=300_000.0, "px", 66.).changed();
+                changed |= crate::widgets::length_field_named(ui, label, v, 1.0..=300_000.0, 66.).changed();
             }
         }
     });
@@ -717,7 +717,7 @@ pub fn properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, l: &Layer) {
         for (i, label) in [(2, tl!("X")), (3, tl!("Y"))] {
             ui.label(label);
             if let Some(v) = values.get_mut(i) {
-                changed |= crate::widgets::value_field_named(ui, label, v, -300_000.0..=300_000.0, "px", 66.).changed();
+                changed |= crate::widgets::length_field_named(ui, label, v, -300_000.0..=300_000.0, 66.).changed();
             }
         }
     });

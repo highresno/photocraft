@@ -1118,6 +1118,7 @@ pub fn home_presets(app: &mut crate::PhotocraftApp, ui: &mut egui::Ui, width: f3
     if r.is_ok() {
         crate::remember_new_document(app, &f);
         hr_apply_preset_overlays(app, &f); // fork(guides-fields-text)
+        crate::hr_units::start_with(app, &f); // fork(guides-fields-text)
         let _ = app.run("document.recent.add", json!({"settings": document_settings(&f)}));
         app.ui.chrome.home = None;
         // Start fresh (Last used, Clipboard) the next time Home shows.

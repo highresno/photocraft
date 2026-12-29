@@ -14,10 +14,15 @@ pub const MAX_SEGMENTS: usize = 3;
 /// A row of segmented buttons for `options` (value, label), `name` its accessible group name.
 /// Fills the available width, or `width` when given. Returns true when the choice changed.
 pub fn segmented<T: PartialEq + Clone>(ui: &mut Ui, id: &str, name: &str, current: &mut T, options: &[(T, &str)], width: Option<f32>) -> bool {
+    let w = width.unwrap_or_else(|| ui.available_width()).max(40.0 * options.len().max(1) as f32);
+    segmented_sized(ui, id, name, current, options, vec2(w, super::bar::CONTROL_H))
+}
+
+/// [`segmented`] of an exact `size` (the canvas info pill, whose controls are lower than a panel's).
+pub fn segmented_sized<T: PartialEq + Clone>(ui: &mut Ui, id: &str, name: &str, current: &mut T, options: &[(T, &str)], size: egui::Vec2) -> bool {
     let t = Tokens::get(ui.ctx());
     let n = options.len().max(1);
-    let w = width.unwrap_or_else(|| ui.available_width()).max(40.0 * n as f32);
-    let h = super::bar::CONTROL_H;
+    let (w, h) = (size.x, size.y);
     let (outer, group) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
     group.widget_info(|| egui::WidgetInfo::labeled(egui::Role::RadioGroup, true, name));
     let radius = t.radius_sm;

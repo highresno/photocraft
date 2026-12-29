@@ -129,6 +129,8 @@ pub(super) struct FieldOpts {
     pub(super) blank_when_zero: bool,
     /// Keep the trailing zeros of `decimals` (`50.0`), where every other field drops them.
     pub(super) keep_zeros: bool,
+    /// fork(guides-fields-text): the arrow-key and scrub step, instead of the one the range picks.
+    pub(super) step: Option<f32>,
 }
 
 /// Arrow-key and drag step for a value field: [`FieldOpts::step_from_decimals`] uses `decimals`;
@@ -224,7 +226,7 @@ fn value_field_box(
     let field = Rect::from_min_max(pos2(rect.left() + 4.0, cy - slot_h / 2.0), pos2(rect.right() - 4.0 - suffix_w - trailing, cy + slot_h / 2.0));
     // Small ranges (gamma 0.01–9.99, 0–1 centres) need two decimals and a finer drag, like Photoshop.
     let fine = field_fine(&range, decimals, step_from_decimals);
-    let unit = field_step(&range, decimals, step_from_decimals);
+    let unit = opts.step.unwrap_or_else(|| field_step(&range, decimals, step_from_decimals));
     let (lo, hi) = (*range.start(), *range.end());
     // The field's id is only known once it's drawn: last frame's, saved under `slot` below.
     let focused = ui.data(|d| d.get_temp::<egui::Id>(slot.id)).filter(|id| ui.memory(|m| m.has_focus(*id)));
@@ -528,7 +530,7 @@ fn number_edit(
     let math = ui.memory(|m| m.has_focus(id)) && ui.data(|d| d.get_temp(held)).unwrap_or(false);
     ui.data_mut(|d| d.insert_temp(held, math));
     let before = *value;
-    let speed = if fine { 0.01 } else { 0.5 };
+    let speed = opts.step.map_or(if fine { 0.01 } else { 0.5 }, |s| f64::from(s) / 2.0);
     let wrapping = wrap_drag && crate::scrub_wrap::active(ui);
     let wrapped_drag = wrapping && ui.input(|i| i.pointer.primary_down());
     // A zoom field edits a copy: what egui reports as typed is applied below, when nothing vetoes

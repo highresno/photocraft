@@ -21,9 +21,11 @@ mod dropdown;
 pub mod field_tab;
 pub mod field_wheel;
 mod fields;
+mod hr_length; // fork(guides-fields-text): a length in the file's px/mm
+pub use hr_length::{length_field, length_field_blank, length_field_named, length_text, length_units, set_length_unit};
 mod hr_section; // fork: section header with an on/off box
 pub mod hr_segmented; // fork(live-effects): segmented buttons for 2–3 choices
-pub use hr_segmented::{segmented, segmented_row};
+pub use hr_segmented::{segmented, segmented_row, segmented_sized};
 mod hr_log_row; // fork(pixel-effects): log slider from 0 (UPSTREAM.md › One Blur effect)
 pub use hr_log_row::{log_fraction, log_row, log_value};
 pub(crate) mod hr_swatch_cell; // fork(colour): one swatch tile (Swatches panel, colour picker)
@@ -88,6 +90,8 @@ pub use units::{
     FieldUnits, fmt_num, fmt_num_prec, fmt_num2, parse_num, set_field_resolution, unit_decimals, unit_of_key, value_field_extent, value_field_fixed,
     value_field_len, value_field_prec, value_field_prec_blank, value_field_units,
 };
+
+pub(crate) use units::parse_num_in; // fork(guides-fields-text)
 
 #[cfg(test)]
 mod tests;

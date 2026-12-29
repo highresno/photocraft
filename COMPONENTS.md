@@ -29,6 +29,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Concept | Use | Notes |
 |---|---|---|
 | Number field (math allowed) | `widgets/fields.rs`; plain `DragValue` needs `.custom_parser(crate::widgets::parse_num)` | `widgets/numeric_expression.rs` |
+| Length of the drawing (size, position, radius, stroke width), and its readout | `widgets/hr_length.rs` `length_field`, `length_field_named`, `length_text` | kept in px, shown in the file's px/mm; never a `value_field` with "px" for these. Brush sizes, feather and effects stay px |
 | Slider / slider row | `widgets/slider.rs` `slider`, `slider_row`, `slider_line`, `form_slider_line` (label on the left edge, for our forms) | |
 | 1–10 Darker/Lighter preference slider (5 = default look) | `prefs/prefs_ui/appearance.rs` `level_row` | UI Brightness, Layer Stripes |
 | Dropdown | `widgets/dropdown.rs` `dropdown*` | keyboard type-ahead built in |
@@ -44,7 +45,7 @@ shared component, add a row here in the same commit. Paths are under `crates/ui-
 | Colour well → picker | `widgets/color.rs` → `dialogs/color_picker_ui/hr_popover.rs` | ONE picker look everywhere |
 | Colour box look (fill, light inner + dark outer line, checker only when see-through) | `widgets/color.rs` `paint_well`, `paint_well_frame`, `well_radius` | every colour well and the toolbar chips; never draw a colour box yourself |
 | Color Picker for a colour with no well (double-click a gradient stop) | `widgets::picker_for` | Gradient Map stops |
-| Choice of 2–3 (segmented buttons) | `widgets/hr_segmented.rs` `segmented`, `segmented_row` | on/off = checkbox, 4+ = dropdown (Magnus 2026-12-19); every effect's settings |
+| Choice of 2–3 (segmented buttons) | `widgets/hr_segmented.rs` `segmented`, `segmented_row`, `segmented_sized` (lower rows) | on/off = checkbox, 4+ = dropdown (Magnus 2026-12-19); every effect's settings |
 | Gradient in a rounded chip or circle | `widgets::gradient_rounded` | clips to the chip's corners; with `widgets::checker_rounded` under it for transparency |
 | Hex text of a colour | `color_picker_ui::hex` | |
 | Text field right-click menu | `widgets/text_field_menu.rs` | automatic |

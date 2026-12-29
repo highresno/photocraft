@@ -294,6 +294,7 @@ impl PhotocraftApp {
         let ppi = self.session.prefs().units_and_rulers.point_size.per_inch();
         let dpi = self.session.active().map_or(72.0, |d| f64::from(d.doc.resolution_dpi.max(1.0)));
         crate::widgets::set_field_resolution(&ctx, dpi, ppi);
+        crate::widgets::set_length_unit(&ctx, self.session.prefs().units_and_rulers.rulers); // fork(guides-fields-text)
         // View › Screen Mode › Full Screen Mode: only the image, on black (F or Esc returns).
         screen_picker::show(&ctx);
         if screen_picker::busy(&ctx) && screen_picker::showing(&ctx) {

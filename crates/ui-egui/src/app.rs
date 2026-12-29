@@ -212,6 +212,7 @@ impl PhotocraftApp {
             render_path: Default::default(),
             slow_frames: Default::default(),
             prefs_rt: Default::default(),
+            hr_unit_seen: None,
             updates_rt: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             hr_rt: Default::default(),

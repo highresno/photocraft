@@ -121,11 +121,11 @@ pub fn options_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui, tool: Tool) -> bo
             });
             ui.horizontal(|ui| {
                 ui.label(tl!("Width"));
-                ui.add(egui::DragValue::new(&mut o.arrow_width).range(1.0..=4096.0).suffix(" px").custom_parser(crate::widgets::parse_num)); // fork(guides-fields-text): math in every number field
+                crate::widgets::length_field(ui, &mut o.arrow_width, 1.0..=4096.0, 64.0); // fork(guides-fields-text): the file's px/mm
             });
             ui.horizontal(|ui| {
                 ui.label(tl!("Length"));
-                ui.add(egui::DragValue::new(&mut o.arrow_length).range(1.0..=4096.0).suffix(" px").custom_parser(crate::widgets::parse_num)); // fork(guides-fields-text): math in every number field
+                crate::widgets::length_field(ui, &mut o.arrow_length, 1.0..=4096.0, 64.0); // fork(guides-fields-text): the file's px/mm
             });
             ui.horizontal(|ui| {
                 ui.label(tl!("Concavity"));
@@ -342,7 +342,9 @@ pub fn shape_properties(app: &mut PhotocraftApp, ui: &mut egui::Ui, id: photocra
     {
         let num = |ui: &mut egui::Ui, label: &str, v: &mut f32, range: std::ops::RangeInclusive<f32>, unit: &str| -> bool {
             ui.label(egui::RichText::new(tl!(&label)).color(t.text_dim).size(12.0));
-            crate::widgets::value_field(ui, v, range, unit, 64.0).accessible_name(tl!(&label)).changed()
+            // fork(guides-fields-text): lengths follow the file's px/mm.
+            let r = if unit == "px" { crate::widgets::length_field(ui, v, range, 64.0) } else { crate::widgets::value_field(ui, v, range, unit, 64.0) };
+            r.accessible_name(tl!(&label)).changed()
         };
         match live {
             photocraft_doc::vector::LiveShape::Rect { rect, .. }

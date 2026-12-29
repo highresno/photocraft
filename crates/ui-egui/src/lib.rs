@@ -82,6 +82,7 @@ pub mod updates_ui;
 // fork(updater): Magnus's standard update system (FORK.md).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod hr_update;
+pub(crate) mod hr_units; // fork(guides-fields-text): UPSTREAM.md › Pixels or millimetres per file
 pub mod widgets;
 pub mod work_area;
 
@@ -780,6 +781,8 @@ pub struct PhotocraftApp {
     pub slow_frames: frame_stages::SlowFrames,
     /// Preferences, autosave and snapping runtime state (see `prefs_ui`, `snap_ui`).
     pub(crate) prefs_rt: prefs_ui::Runtime,
+    /// fork(guides-fields-text): the file and unit `hr_units::sync` last saw.
+    pub(crate) hr_unit_seen: Option<(photocraft_doc::DocId, photocraft_engine::prefs::Unit)>,
     pub(crate) updates_rt: updates_ui::Runtime,
     /// fork(updater): the update button's runtime (`hr_update`).
     #[cfg(not(target_arch = "wasm32"))]
