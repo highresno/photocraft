@@ -220,6 +220,7 @@ pub(crate) const FEATURES: &[Feature] = &[
     // Reset Transform (UPSTREAM.md › Reset Transform and turned box)
     aka("layer.smartObjects.resetTransform", &["Reset Image", "Reset Rotation", "Reset Scale", "Original Size", "Restore Original"]),
     // Smart Objects, import and export (docs/fork/smart-objects-io.md)
+    aka("file.saveAs", &["Save as PDF", "Export PDF", "PDF Options", "Print PDF Scale"]),
     aka("file.export.hrVector", &["Export SVG", "Save as SVG", "Export as SVG", "Export Illustrator", "Save as AI", "Export Paths"]),
     aka("edit.pasteSpecial.hrPasteAsSmartObject", &["Paste as Vector Smart Object", "Paste Smart Object"]),
     aka("edit.copyFullLayers", &["Copy Layers", "Copy Whole Layer", "Copy Uncropped"]),

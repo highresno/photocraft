@@ -421,6 +421,7 @@ impl PhotocraftApp {
         tiff_options_ui::show(self, &ctx);
         targa_options_ui::show(self, &ctx);
         jpeg_options_ui::show(self, &ctx);
+        crate::hr_pdf_options_ui::show(self, &ctx); // fork(guides-fields-text)
         dds_options_ui::show(self, &ctx);
         smart_svg_ui::poll(self, &ctx);
         smart_svg_ui::show(self, &ctx);

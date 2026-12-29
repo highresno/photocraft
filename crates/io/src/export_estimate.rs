@@ -51,7 +51,13 @@ pub fn estimate_export_bytes(doc: &Document, name_or_ext: &str) -> u64 {
     }
     let mut need = total;
     let ext = extension(name_or_ext);
-    if fills_composite(&ext) {
+    if ext == "pdf" {
+        // fork(guides-fields-text): its composite is held in the document's samples, and as 8-bit
+        // colours in the file being built.
+        let fmt = doc.pixel_format();
+        let colours = fmt.mode.color_channels() as u64;
+        need = need.saturating_add(canvas_px(doc).saturating_mul((colours + 1).saturating_mul(fmt.sample.bytes() as u64).saturating_add(colours)));
+    } else if fills_composite(&ext) {
         need = need.saturating_add(canvas_px(doc).saturating_mul(COMPOSITE_BYTES_PER_PX));
     }
     if matches!(ext.as_str(), "psd" | "psb") {

@@ -102,3 +102,83 @@ fn a_pdf_has_the_trim_line_only_while_the_bleed_guides_give_one() {
     assert!(!text.contains("TrimBox") && warnings.iter().any(|w| w.contains("New Bleed Guide")), "{warnings:?}");
     assert_eq!(trim(doc(&s), a), Trim::None);
 }
+
+/// The numbers of `/{key} [...]` in the first page of `pdf`.
+fn page_box(pdf: &str, key: &str) -> Vec<f64> {
+    let at = pdf.find(&format!("/{key} [")).unwrap() + key.len() + 3;
+    pdf[at..].split(']').next().unwrap().split(' ').map(|n| n.parse().unwrap()).collect()
+}
+
+fn near(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.05)
+}
+
+#[test]
+fn a_print_of_many_metres_gets_the_scale_and_ppi_asked_for() {
+    use photocraft_doc::{ColorMode, SampleType, Size};
+    use photocraft_io::pdf::hr_output::{PdfPage, sheet};
+    let mut d = Document::new("wall", Size::new(42605, 9156), ColorMode::Rgb, SampleType::U8);
+    d.resolution_dpi = 72.0;
+    let page = |scale, ppi| sheet(&d, LayerId(0), "", d.bounds(), PdfPage { scale, ppi: Some(ppi), bleed: true });
+    let s = page(10.0, 100.0).unwrap();
+    assert_eq!(s.pixels, (5917, 1272));
+    assert!(near(&[s.mm.0, s.mm.1], &[1503.0, 323.0]), "{:?}", s.mm);
+    assert!(!s.large() && s.warnings.is_empty());
+    // Past 5080 mm the page counts in bigger units, and the save says so.
+    let s = page(1.0, 72.0).unwrap();
+    assert!(s.large() && s.paper().0 <= 14400.0 && s.warnings.len() == 1, "{s:?}");
+    assert_eq!(s.pixels, (42605, 9156));
+    assert!(page(1.0, 9999.0).is_err() && page(0.0, 72.0).is_err() && page(f64::NAN, 72.0).is_err() && page(1.0, f64::NAN).is_err());
+}
+
+#[test]
+fn pdf_options_scale_the_page_and_its_bleed_and_leave_the_document_alone() {
+    use photocraft_io::ImportOptions;
+    use photocraft_io::pdf::hr_output::PdfPage;
+    let (mut s, a, _) = two_boards();
+    bleed_on(&mut s, a, 3.0);
+    s.execute("layer.new.layer", json!({})).unwrap();
+    s.execute("edit.fill", json!({"contents": "color", "color": "#2060a0"})).unwrap();
+    let before = doc(&s).clone();
+    let (one, _) = photocraft_engine::file_cmds::for_file(doc(&s), "a.pdf");
+    let save = |page| export(&one, "a.pdf", &ExportOptions { pdf_page: page, ..Default::default() }).unwrap().bytes;
+    let mm = 72.0 / 25.4;
+
+    let half = save(PdfPage { scale: 2.0, ppi: Some(100.0), bleed: true });
+    let text = String::from_utf8_lossy(&half);
+    assert!(near(&page_box(&text, "MediaBox"), &[0.0, 0.0, 30.015 * mm, 45.0 * mm]), "{:?}", page_box(&text, "MediaBox"));
+    assert!((page_box(&text, "TrimBox")[0] - 1.5 * mm).abs() < 0.02);
+    assert!(text.contains("/Width 118 /Height 177"));
+
+    let cut = save(PdfPage { scale: 1.0, ppi: Some(150.0), bleed: false });
+    let text = String::from_utf8_lossy(&cut);
+    assert!(near(&page_box(&text, "MediaBox")[2..], &[54.03 * mm, 84.0 * mm]), "{:?}", page_box(&text, "MediaBox"));
+    assert!(!text.contains("TrimBox"));
+
+    // The picture still fills the page, edge to edge.
+    for (bytes, dpi) in [(half, 100.0), (cut, 150.0)] {
+        let back = photocraft_io::import_with_options("a.pdf", &bytes, &ImportOptions { pdf_dpi: dpi, ..Default::default() }).unwrap().document;
+        let px = photocraft_compose::flatten(&back);
+        let (w, h) = (back.size.width as usize, back.size.height as usize);
+        for (x, y) in [(1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2), (w / 2, h / 2)] {
+            let c = px.px[y * w + x];
+            assert!((c[0] - 0.125).abs() < 0.03 && (c[2] - 0.627).abs() < 0.03, "{x},{y} of {w}x{h}: {c:?}");
+        }
+    }
+    assert_eq!(doc(&s).size, before.size);
+    assert_eq!(doc(&s).resolution_dpi, before.resolution_dpi);
+
+    let path = std::env::temp_dir().join(format!("hr-pdf-page-{}.pdf", std::process::id()));
+    let ask = |s: &mut Session, p: serde_json::Value| {
+        let mut all = json!({"path": path.to_str().unwrap()});
+        all.as_object_mut().unwrap().extend(p.as_object().unwrap().clone());
+        s.execute("file.saveACopy", all)
+    };
+    ask(&mut s, json!({"pdfScale": 2, "pdfPpi": 100})).unwrap();
+    assert!(String::from_utf8_lossy(&std::fs::read(&path).unwrap()).contains("/Width 118 /Height 177"));
+    let _ = std::fs::remove_file(&path);
+    for bad in [json!({"pdfScale": 0}), json!({"pdfScale": "1:10"}), json!({"pdfPpi": -5}), json!({"pdfBleed": 1})] {
+        assert!(ask(&mut s, bad.clone()).is_err(), "{bad}");
+    }
+    assert!(!path.exists());
+}

@@ -39,6 +39,8 @@ pub(crate) struct SaveOpts {
     /// PDF: spot channels as overprinting Separation plates (`"pdfSpotPlates"`); on unless the
     /// params say `false`.
     pub pdf_spot_plates: bool,
+    /// fork(guides-fields-text): PDF: the page's scale, PPI and bleed.
+    pub pdf_page: photocraft_io::pdf::hr_output::PdfPage,
     /// PSD/PSB: embed the thumbnail resource (Preferences › File Handling › Image Previews).
     pub image_previews: bool,
     /// PSD/PSB: write the real merged image (Preferences › File Handling › Maximize PSD and PSB
@@ -64,6 +66,7 @@ impl Default for SaveOpts {
             tiff_pyramid: false,
             dds: photocraft_io::DdsOptions::default(),
             pdf_spot_plates: true,
+            pdf_page: Default::default(),
             image_previews: true,
             psd_maximize_compatibility: true,
             pcraft_full_composite: false,
@@ -93,6 +96,7 @@ impl SaveOpts {
             tiff_pyramid: tiff_bool_param(p, "tiffPyramid", cmd)?.unwrap_or(false),
             dds: dds_param(p, cmd)?.unwrap_or_default(),
             pdf_spot_plates: pdf_spot_plates_param(p, cmd)?,
+            pdf_page: super::pdf_page_param(p, cmd)?.unwrap_or_default(),
             image_previews: file_handling.image_previews != crate::prefs::Ask::Never,
             psd_maximize_compatibility: maximize_compatibility_param(p, cmd)?.unwrap_or(file_handling.maximize_psd_compatibility != crate::prefs::Ask::Never),
             pcraft_full_composite: pcraft_full_composite_param(p, cmd)?.unwrap_or(file_handling.pcraft_full_composite),
@@ -251,6 +255,7 @@ pub(crate) fn encode(doc: &Document, path: &str, save: impl Into<SaveOpts>) -> R
         preserve_alpha: save.preserve_alpha,
         tga_bits: save.tga_bits,
         pdf_spot_plates: save.pdf_spot_plates,
+        pdf_page: save.pdf_page,
         image_previews: save.image_previews,
         psd_maximize_compatibility: save.psd_maximize_compatibility,
         pcraft_full_composite: save.pcraft_full_composite,

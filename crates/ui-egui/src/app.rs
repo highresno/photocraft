@@ -226,6 +226,7 @@ impl PhotocraftApp {
             disk_stamps: HashMap::new(),
             targa_options: None,
             jpeg_options: None,
+            hr_pdf_options: None,
             dds_options: None,
             held_opens: Default::default(),
             held_memory_prompts: Default::default(),

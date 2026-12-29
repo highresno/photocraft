@@ -717,9 +717,9 @@ pub fn raster_pdf(pages: &[(u32, u32, f32, Vec<u8>)]) -> Vec<u8> {
     raster_pdf_with(pages, &[])
 }
 
-/// fork(guides-fields-text): [`raster_pdf`] with each page's trim and bleed boxes (`hr_boxes`).
-fn raster_pdf_with(pages: &[(u32, u32, f32, Vec<u8>)], boxes: &[String]) -> Vec<u8> {
-    let mut out: Vec<u8> = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec();
+/// fork(guides-fields-text): [`raster_pdf`] with each page laid out as `sheets` says (size, trim and bleed).
+fn raster_pdf_with(pages: &[(u32, u32, f32, Vec<u8>)], sheets: &[photocraft_io::pdf::hr_output::Sheet]) -> Vec<u8> {
+    let mut out: Vec<u8> = if sheets.iter().any(|s| s.large()) { b"%PDF-1.6\n%\xe2\xe3\xcf\xd3\n".to_vec() } else { b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec() };
     let mut offsets: Vec<usize> = Vec::new();
     let mut obj = |out: &mut Vec<u8>, body: &[u8]| {
         offsets.push(out.len());
@@ -733,9 +733,10 @@ fn raster_pdf_with(pages: &[(u32, u32, f32, Vec<u8>)], boxes: &[String]) -> Vec<
     obj(&mut out, format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()).as_bytes());
     for (i, (w, h, dpi, jpeg)) in pages.iter().enumerate() {
         let k = 72.0 / f64::from(dpi.max(1.0));
-        let (pw, ph) = (f64::from(*w) * k, f64::from(*h) * k);
+        let sheet = sheets.get(i);
+        let (pw, ph) = sheet.map_or((f64::from(*w) * k, f64::from(*h) * k), |s| s.paper());
         let (contents, image) = (4 + i * 3, 5 + i * 3);
-        let more = boxes.get(i).map(String::as_str).unwrap_or_default();
+        let more = sheet.map(|s| s.entries.as_str()).unwrap_or_default();
         obj(
             &mut out,
             format!(
@@ -771,11 +772,13 @@ fn artboards_to_pdf(s: &mut Session, p: &Value) -> Result<Value> {
     let doc = d.doc.clone();
     let quality = f64_param(p, "quality").or(Some(10.0));
     let mut pages = Vec::new();
-    let (mut boxes, mut warnings) = (Vec::new(), Vec::new()); // fork(guides-fields-text)
+    let (mut sheets, mut warnings) = (Vec::new(), Vec::new()); // fork(guides-fields-text)
     for one in chosen_documents(&doc, p)? {
-        let (own, uneven) = one.artboards().first().map(|(id, name, _)| photocraft_io::pdf::hr_boxes::entries(&one, *id, name)).unwrap_or_default();
-        boxes.push(own);
-        warnings.extend(uneven);
+        if let Some((id, name, a)) = one.artboards().first() {
+            let sheet = photocraft_io::pdf::hr_output::sheet(&one, *id, name, a.rect, Default::default()).map_err(|e| EngineError::Other(e.to_string()))?;
+            warnings.extend(sheet.warnings.iter().cloned());
+            sheets.push(sheet);
+        }
         let buf = photocraft_compose::flatten(&one).over_background([1.0, 1.0, 1.0]);
         let fmt = PixelFormat::new(ColorMode::Rgb, SampleType::U8, true);
         let mut flat = Document::new(&one.name, one.size, ColorMode::Rgb, SampleType::U8);
@@ -789,7 +792,7 @@ fn artboards_to_pdf(s: &mut Session, p: &Value) -> Result<Value> {
     if pages.is_empty() {
         return Err(bad(cmd, "no matching artboards"));
     }
-    write_file(&path, &raster_pdf_with(&pages, &boxes))?;
+    write_file(&path, &raster_pdf_with(&pages, &sheets))?;
     Ok(json!({"path": path, "pages": pages.len(), "warnings": warnings}))
 }
 

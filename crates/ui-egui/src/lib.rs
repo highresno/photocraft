@@ -187,6 +187,7 @@ pub use dialogs::history_options_ui;
 pub use dialogs::hr_bleed_guide; // fork(guides-fields-text)
 pub use dialogs::hr_smart_fx_prompt; // fork(smart-objects-io)
 pub use dialogs::hr_swatch_pick; // fork(colour)
+pub use dialogs::hr_pdf_options_ui; // fork(guides-fields-text)
 pub use dialogs::jpeg_options_ui;
 pub use dialogs::layer_picker;
 pub use dialogs::layer_style;
@@ -811,6 +812,8 @@ pub struct PhotocraftApp {
     pub(crate) targa_options: Option<targa_options_ui::Prompt>,
     /// A save to a JPEG parked behind the JPEG Options prompt (see `jpeg_options_ui`).
     pub(crate) jpeg_options: Option<jpeg_options_ui::Prompt>,
+    /// fork(guides-fields-text): a save to a PDF waiting on PDF Options.
+    pub(crate) hr_pdf_options: Option<hr_pdf_options_ui::Prompt>,
     /// A save to a DDS texture parked behind the DDS Options prompt (see `dds_options_ui`).
     pub(crate) dds_options: Option<dds_options_ui::Prompt>,
     /// Files read but not opened yet: the first waits on its profile prompt, the rest behind it

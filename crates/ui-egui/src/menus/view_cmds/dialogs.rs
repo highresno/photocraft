@@ -686,6 +686,11 @@ fn save_a_copy(app: &mut PhotocraftApp) -> Result<Value, String> {
                 crate::jpeg_options_ui::park(app, path.clone(), true, "file.saveACopy")?;
                 return Ok(true);
             }
+            // fork(guides-fields-text)
+            if crate::hr_pdf_options_ui::wants_prompt(&path) {
+                crate::hr_pdf_options_ui::park(app, path.clone(), true, "file.saveACopy")?;
+                return Ok(true);
+            }
             if crate::tiff_options_ui::wants_prompt(app, &path) {
                 crate::tiff_options_ui::park(app, path.clone(), true, "file.saveACopy")?;
                 return Ok(true);

@@ -4,7 +4,7 @@ use super::{
 };
 
 /// The error a save gets while another save waits on its format prompt.
-pub(crate) const SAVE_OPTIONS_OPEN: &str = "Answer the TIFF, Targa, DDS or JPEG Options before starting another save";
+pub(crate) const SAVE_OPTIONS_OPEN: &str = "Answer the TIFF, Targa, DDS, JPEG or PDF Options before starting another save";
 
 /// The format answers a save takes instead of asking: the Targa bits per pixel (`"tgaBits"`),
 /// the DDS options (`"ddsCompression"`, `"ddsMipmaps"`), JPEG Options (`"quality"` 0–12,
@@ -19,6 +19,8 @@ pub struct FormatChoices {
     pub jpeg: Option<jpeg_options_ui::JpegChoice>,
     pub tiff: Option<tiff_options_ui::TiffChoice>,
     pub maximize_compatibility: Option<bool>,
+    /// fork(guides-fields-text): PDF Options (`"pdfScale"`, `"pdfPpi"`, `"pdfBleed"`).
+    pub pdf: Option<photocraft_io::pdf::hr_output::PdfPage>,
 }
 
 impl FormatChoices {
@@ -30,6 +32,7 @@ impl FormatChoices {
             jpeg: jpeg_options_ui::choice_param(params, cmd)?,
             tiff: tiff_options_ui::choice_param(params, cmd)?,
             maximize_compatibility: maximize_param(params, cmd)?,
+            pdf: photocraft_engine::file_cmds::pdf_page_param(params, cmd).map_err(|e| e.to_string())?,
         })
     }
 
@@ -42,6 +45,7 @@ impl FormatChoices {
             jpeg: jpeg_options_ui::recorded_choice(params, cmd)?,
             tiff: tiff_options_ui::choice_param(params, cmd)?,
             maximize_compatibility: maximize_param(params, cmd)?,
+            pdf: photocraft_engine::file_cmds::pdf_page_param(params, cmd).map_err(|e| e.to_string())?,
         })
     }
 
@@ -50,6 +54,7 @@ impl FormatChoices {
         let settings = ExportSettings {
             tga_bits: self.tga_bits.or(settings.tga_bits),
             dds: self.dds.unwrap_or(settings.dds),
+            pdf_page: self.pdf.unwrap_or(settings.pdf_page),
             psd_maximize_compatibility: self.maximize_compatibility.unwrap_or(settings.psd_maximize_compatibility),
             ..settings
         };
@@ -79,6 +84,9 @@ impl FormatChoices {
         }
         if let Some(maximize) = self.maximize_compatibility {
             step["maximizeCompatibility"] = maximize.into();
+        }
+        if let Some(page) = self.pdf {
+            photocraft_engine::file_cmds::record_pdf_page(page, step);
         }
     }
 }
@@ -124,6 +132,8 @@ pub struct ExportSettings {
     /// DDS: the compression and mip chain from DDS Options (uncompressed without mipmaps unless
     /// chosen).
     pub dds: photocraft_io::DdsOptions,
+    /// fork(guides-fields-text): the page from PDF Options.
+    pub pdf_page: photocraft_io::pdf::hr_output::PdfPage,
     /// PSD/PSB: embed a thumbnail (Preferences › File Handling › Image Previews; see
     /// [`PhotocraftApp::save_settings`]).
     pub image_previews: bool,
@@ -164,6 +174,7 @@ impl Default for ExportSettings {
             xmp_all: true,
             tga_bits: None,
             dds: photocraft_io::DdsOptions::default(),
+            pdf_page: Default::default(),
             image_previews: true,
             psd_maximize_compatibility: true,
             pcraft_full_composite: false,
@@ -199,6 +210,7 @@ impl ExportSettings {
         opts.xmp = if self.xmp_all { photocraft_io::XmpEmbed::All } else { photocraft_io::XmpEmbed::None };
         opts.tga_bits = self.tga_bits;
         opts.encode.dds = self.dds;
+        opts.pdf_page = self.pdf_page;
         opts.image_previews = self.image_previews;
         opts.psd_maximize_compatibility = self.psd_maximize_compatibility;
         opts.pcraft_full_composite = self.pcraft_full_composite;

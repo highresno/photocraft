@@ -305,6 +305,12 @@ impl PhotocraftApp {
             jpeg_options_ui::park(self, path.clone(), copy, "file.saveAs")?;
             return Ok(serde_json::json!({"path": path, "warnings": []}));
         }
+        // fork(guides-fields-text)
+        if choices.pdf.is_none() && crate::hr_pdf_options_ui::wants_prompt(&path) {
+            let copy = self.saves_copy(&path, None)?;
+            crate::hr_pdf_options_ui::park(self, path.clone(), copy, "file.saveAs")?;
+            return Ok(serde_json::json!({"path": path, "warnings": []}));
+        }
         // A TIFF asks for TIFF Options (compression, pyramid, transparency, layers); the save
         // continues from the prompt, which records the step once answered.
         if choices.tiff.is_none() && tiff_options_ui::wants_prompt(self, &path) {
@@ -354,6 +360,12 @@ impl PhotocraftApp {
         if choices.jpeg.is_none() && jpeg_options_ui::wants_prompt(self, &path) {
             let copy = self.saves_copy(&path, None)?;
             jpeg_options_ui::park(self, path.clone(), copy, "file.save")?;
+            return Ok(serde_json::json!({"path": path, "warnings": []}));
+        }
+        // fork(guides-fields-text)
+        if choices.pdf.is_none() && crate::hr_pdf_options_ui::wants_prompt(&path) {
+            let copy = self.saves_copy(&path, None)?;
+            crate::hr_pdf_options_ui::park(self, path.clone(), copy, "file.save")?;
             return Ok(serde_json::json!({"path": path, "warnings": []}));
         }
         // A TIFF asks TIFF Options over its own file too, as Save As does.
@@ -444,6 +456,7 @@ impl PhotocraftApp {
             self.dds_options.as_mut().map(|p| (&p.path, &mut p.record)),
             self.jpeg_options.as_mut().map(|p| (&p.path, &mut p.record)),
             self.tiff_options.as_mut().map(|p| (&p.path, &mut p.record)),
+            self.hr_pdf_options.as_mut().map(|p| (&p.path, &mut p.record)),
         ];
         if let Some((_, record)) = parked.into_iter().flatten().find(|(p, record)| p.as_str() == path && **record == "file.saveAs") {
             *record = "file.save";
@@ -472,6 +485,9 @@ impl PhotocraftApp {
                         | "tiffCompression"
                         | "tiffTransparency"
                         | "tiffPyramid"
+                        | "pdfScale"
+                        | "pdfPpi"
+                        | "pdfBleed"
                 )
             })
         {
@@ -763,7 +779,7 @@ impl PhotocraftApp {
 
     /// TIFF, Targa, DDS or JPEG Options is waiting on an answer before a save is written.
     pub(crate) fn save_options_open(&self) -> bool {
-        self.tiff_options.is_some() || self.targa_options.is_some() || self.dds_options.is_some() || self.jpeg_options.is_some()
+        self.tiff_options.is_some() || self.targa_options.is_some() || self.dds_options.is_some() || self.jpeg_options.is_some() || self.hr_pdf_options.is_some()
     }
 
     /// Writes a save that waited on a format prompt (Targa, DDS, JPEG or TIFF Options) once answered:

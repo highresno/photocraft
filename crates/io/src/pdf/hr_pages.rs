@@ -364,28 +364,29 @@ fn only(board: &Layer, all: &HashSet<LayerId>, keep: &HashSet<LayerId>, backgrou
 
 /// A drawn page: its opaque picture (if any), the operators over it and what they refer to.
 pub(super) struct Drawn {
-    pub under: Option<photocraft_raster::Surface>,
+    /// The picture and the area of it that is the page's.
+    pub under: Option<(photocraft_raster::Surface, Rect)>,
     pub ops: String,
     pub extras: Extras,
 }
 
-/// Draws `p` (board rect `rect`); `one` is a shell document reused for every page.
+/// Draws `p` (board rect `rect`, laid out as `sheet`); `one` is a shell document reused for every page.
 pub(super) fn page(
     doc: &Document,
     one: &mut Document,
     p: &Parts<'_>,
-    rect: Rect,
+    (rect, sheet): (Rect, &super::hr_output::Sheet),
     font: &selection::SelectionFont,
     ctl: &photocraft_raster::Interrupt,
 ) -> Result<Drawn, IoError> {
     let all: HashSet<LayerId> = p.units.iter().flat_map(|u| u.ids.iter().copied()).collect();
     let fmt = doc.pixel_format();
     let fmt = PixelFormat::new(fmt.mode, fmt.sample, true);
-    let mut render = |units: &[Unit<'_>], background: bool| -> Result<photocraft_raster::Surface, IoError> {
+    let mut render = |units: &[Unit<'_>], background: bool| -> Result<(photocraft_raster::Surface, Rect), IoError> {
         ctl.check().map_err(|_| IoError::Cancelled)?;
         let keep: HashSet<LayerId> = units.iter().flat_map(|u| u.ids.iter().copied()).collect();
         one.layers = vec![only(p.board, &all, &keep, background)];
-        Ok(photocraft_compose::composite_to_surface(one, rect, fmt, None))
+        sheet.fitted(photocraft_compose::composite_to_surface(one, sheet.image, fmt, None), ctl)
     };
     let mut extras = Extras::default();
     let background = match &p.board.content {
@@ -419,21 +420,22 @@ pub(super) fn page(
             continue;
         }
         let run = 1 + rest.iter().skip(i + 1).take_while(|u| matches!(u.draw, Draw::Pixels)).count();
-        let surface = render(rest.get(i..i + run).unwrap_or_default(), false)?;
+        let (surface, area) = render(rest.get(i..i + run).unwrap_or_default(), false)?;
         i += run;
-        let r = surface.content_bounds().intersect(&rect);
+        let r = surface.content_bounds().intersect(&area);
         if r.is_empty() {
             continue;
         }
         let to8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-        let values = surface.read_region(r);
-        let area = (r.width() as usize).saturating_mul(r.height() as usize);
-        let mut patch = Patch { width: r.width(), height: r.height(), channels: n, data: Vec::with_capacity(area.saturating_mul(n)), alpha: Vec::with_capacity(area) };
-        for px in values.chunks(fmt.channels().max(1)) {
-            patch.data.extend(px.iter().take(n).map(|v| to8(*v)));
-            patch.alpha.push(to8(px.last().copied().unwrap_or(1.0)));
-        }
-        let _ = write!(ops, "q {} 0 0 -{} {} {} cm /Pa{} Do Q\n", r.width(), r.height(), r.x0, r.y1, extras.patches.len());
+        let count = (r.width() as usize).saturating_mul(r.height() as usize);
+        let mut patch = Patch { width: r.width(), height: r.height(), channels: n, data: Vec::with_capacity(count.saturating_mul(n)), alpha: Vec::with_capacity(count) };
+        super::hr_output::in_bands(&surface, r, |values| {
+            for px in values.chunks(fmt.channels().max(1)) {
+                patch.data.extend(px.iter().take(n).map(|v| to8(*v)));
+                patch.alpha.push(to8(px.last().copied().unwrap_or(1.0)));
+            }
+        });
+        let _ = write!(ops, "q {} /Pa{} Do Q\n", sheet.picture(r, area), extras.patches.len());
         extras.patches.push(patch);
     }
     Ok(Drawn { under, ops, extras })

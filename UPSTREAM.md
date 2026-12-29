@@ -40,6 +40,26 @@ asks for a round.
 
 ## Local changes
 
+### PDF Options (since 2026-12-29)
+- Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
+- What: Save As and Save a Copy to a PDF ask for Scale (1:1, 1:2, 1:5, 1:10, 1:20 or Custom), PPI and
+  Include Bleed, and show the size the page gets in mm and px. The PPI is the written file's own:
+  1:10 at 100 PPI is a 100 PPI file. Bleed scales along; without it the page ends at the bleed
+  guides. The document stays as it is, and vectors and text stay vectors and text. A page longer
+  than 5080 mm is written with a page unit (PDF 1.6), and the save says some programs show it
+  smaller. Prints of many metres can be saved at all (the original stopped at an estimated 1 GB).
+- Why: Magnus (2026-12-29): he sends large prints as 1:10 PDFs with a PPI he picks himself.
+- How: `io::pdf::hr_output::sheet` lays an artboard out (what the page shows, its unit, its pixels);
+  the page matrix scales, and only pictures are resampled (Image Size's Bicubic Automatic). Commands
+  take `pdfScale`, `pdfPpi` and `pdfBleed`, which skip the window.
+- Files: own `io/src/pdf/hr_output.rs`, `engine/src/cmd/file_cmds/hr_pdf_page.rs`,
+  `ui-egui/src/dialogs/hr_pdf_options_ui.rs`; hooks in `io/src/{lib,pdf,export_estimate}.rs`,
+  `io/src/pdf/hr_pages.rs`, `engine/src/cmd/file_cmds.rs` and `file_cmds/save.rs`,
+  `automation/src/rpc.rs`, `ui-egui/src/{app,lib,dialogs,services}.rs`, `app/{files,frame}.rs`,
+  `menus/view_cmds/dialogs.rs`.
+- On sync: keep our `export_with` page argument; if upstream adds PDF options of its own, put the
+  scale, PPI and bleed in its window and drop ours.
+
 ### Guides and bleed in PSD and PDF (since 2026-12-29)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: a PSD keeps the guides' own colours and which artboard each guide belongs to, also when an
@@ -54,12 +74,12 @@ asks for a round.
   1/65536 px off (`Guides::hr_place`). PSD: `artb` lists (`guideIndeces`) come from the guides'
   boards and are read back; image resources 1092 and 1097 are written new when a guide has a colour
   of its own (layout from Photoshop's files; not opened in real Photoshop here).
-- Files: own `doc/src/hr_bleed.rs`, `io/src/hr_guide_boards.rs`, `io/src/pdf/hr_boxes.rs`,
+- Files: own `doc/src/hr_bleed.rs`, `io/src/hr_guide_boards.rs`, `io/src/pdf/hr_output.rs`,
   `engine/tests/hr_bleed_export.rs`; hooks in `doc/src/lib.rs`, `io/src/{guides_map,comps_map,
   psd_import,pdf}.rs`, `io/src/psd_export/document.rs`, `engine/src/cmd/{edit_cmds,artboard_cmds}.rs`,
   `engine/src/cmd/artboard_cmds/{hr_canvas,hr_board_ops}.rs`.
 - On sync: if upstream writes 1092 itself, drop `guides_map::fresh_resources`; if it stores a bleed
-  per document or board, read that in `hr_boxes` and drop the mark. Keep `PrintPage::hr_boxes`.
+  per document or board, read that in `hr_output` and drop the mark. Keep `PrintPage::hr_entries`.
 
 ### Pixels or millimetres per file (since 2026-12-29)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)

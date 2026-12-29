@@ -22,7 +22,7 @@ use photocraft_doc::Document;
 
 use crate::{ExportResult, IoError};
 
-pub mod hr_boxes; // fork(guides-fields-text)
+pub mod hr_output; // fork(guides-fields-text)
 mod hr_pages; // fork(smart-objects-io)
 mod selection;
 mod shapes;
@@ -79,8 +79,10 @@ pub struct PrintPage {
     /// The page's name in the PDF `/PageLabels` tree (Unicode-capable; not drawn on the page).
     pub page_label: Option<String>,
     pub plates: Vec<SpotPlate>,
-    /// fork(guides-fields-text): the page's trim and bleed boxes ([`hr_boxes`]).
-    pub hr_boxes: String,
+    /// fork(guides-fields-text): the page's own dictionary entries (trim, bleed, unit; [`hr_output`]).
+    pub hr_entries: String,
+    /// fork(guides-fields-text): the page needs PDF 1.6 (a side past 5080 mm).
+    pub hr_large: bool,
 }
 
 pub(super) fn pdf_string(s: &str) -> String {
@@ -217,6 +219,12 @@ fn print_pdf_pages(
         return Ok(Vec::new());
     }
     let mut out: Vec<u8> = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec();
+    // fork(guides-fields-text): the page's unit came with PDF 1.6.
+    if pages.iter().any(|p| p.hr_large)
+        && let Some(minor) = out.get_mut(7)
+    {
+        *minor = b'6';
+    }
     let mut offsets: Vec<usize> = Vec::new();
     let mut obj = |out: &mut Vec<u8>, body: &[u8]| {
         offsets.push(out.len());
@@ -302,7 +310,7 @@ fn print_pdf_pages(
             &mut out,
             format!(
                 "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.2} {ph:.2}]{} /Resources << /XObject << {xobjects}>> {ext_gstate}/Font << /F1 {font_obj} 0 R /FSelect {selection_base} 0 R >> >> /Contents {} 0 R >>",
-                page.hr_boxes, objects.contents
+                page.hr_entries, objects.contents
             )
             .as_bytes(),
         );
@@ -550,7 +558,7 @@ fn plate_channels(doc: &Document) -> impl Iterator<Item = &photocraft_doc::Alpha
     doc.channels.iter().filter(move |ch| multichannel || ch.spot.is_some())
 }
 
-/// The spot plates of `doc` over `rect` (the canvas, or one artboard's rect), in channel order.
+/// The spot plates of `doc` over `sheet` (the canvas, or one artboard), in channel order.
 ///
 /// In a Multichannel document every channel is a plate: its spot channels at the ink density
 /// they store (1 = solid), an alpha-type channel as the transparent black ink the composite shows
@@ -559,7 +567,7 @@ fn plate_channels(doc: &Document) -> impl Iterator<Item = &photocraft_doc::Alpha
 /// ink colour separated through the CMYK profile in use (`Color::in_mode`); it only previews the
 /// plate, as Photoshop's does. Solidity is a preview attribute too: it is not part of the plate
 /// image or its tint transform, and only the XMP description ([`plates_xmp`]) carries it.
-fn plates_of(doc: &Document, rect: photocraft_geom::Rect) -> Vec<SpotPlate> {
+fn plates_of(doc: &Document, sheet: &hr_output::Sheet, ctl: &photocraft_raster::Interrupt) -> std::result::Result<Vec<SpotPlate>, IoError> {
     let to8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     plate_channels(doc)
         .map(|ch| {
@@ -568,10 +576,13 @@ fn plates_of(doc: &Document, rect: photocraft_geom::Rect) -> Vec<SpotPlate> {
                 None => (photocraft_color::Color::BLACK, true),
             };
             let n = ch.surface.channels().max(1);
-            let values = ch.surface.read_region(rect);
-            let data: Vec<u8> = values.chunks(n).map(|px| px.first().copied().unwrap_or(0.0)).map(|v| to8(if alpha_type { 1.0 - v } else { v })).collect();
+            let (surface, rect) = sheet.fitted(ch.surface.clone(), ctl)?;
+            let mut data: Vec<u8> = Vec::with_capacity(rect.width() as usize * rect.height() as usize);
+            hr_output::in_bands(&surface, rect, |values| {
+                data.extend(values.chunks(n).map(|px| px.first().copied().unwrap_or(0.0)).map(|v| to8(if alpha_type { 1.0 - v } else { v })));
+            });
             let srgb = ink.to_rgb();
-            SpotPlate {
+            Ok(SpotPlate {
                 name: ch.name.clone(),
                 cmyk: ink.in_mode(ColorMode::Cmyk).c,
                 lab: photocraft_color::convert::srgb_to_lab(srgb),
@@ -580,7 +591,7 @@ fn plates_of(doc: &Document, rect: photocraft_geom::Rect) -> Vec<SpotPlate> {
                 width: rect.width(),
                 height: rect.height(),
                 data,
-            }
+            })
         })
         .collect()
 }
@@ -676,13 +687,25 @@ fn rect_pixels(rect: photocraft_geom::Rect) -> u64 {
 /// each, and a Multichannel document, which is nothing but its channels, is written as plates
 /// alone. Without it a Multichannel document has nothing to write and is refused.
 pub fn export(doc: &Document, spot_plates: bool, ctl: &photocraft_raster::Interrupt) -> std::result::Result<ExportResult, IoError> {
-    export_with(doc, spot_plates, doc.metadata.xmp.as_deref(), ctl)
+    export_with(doc, spot_plates, doc.metadata.xmp.as_deref(), hr_output::PdfPage::default(), ctl)
 }
 
 /// [`export`] with the XMP packet to embed (`doc_xmp`: the document's, or `None` when the save
 /// embeds no metadata). With spot plates the packet gains their description ([`plates_xmp`]);
 /// without plates it is written as it is, and nothing when there is none.
-pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl: &photocraft_raster::Interrupt) -> std::result::Result<ExportResult, IoError> {
+pub fn export_with(
+    doc: &Document,
+    spot_plates: bool,
+    doc_xmp: Option<&str>,
+    page: hr_output::PdfPage, // fork(guides-fields-text)
+    ctl: &photocraft_raster::Interrupt,
+) -> std::result::Result<ExportResult, IoError> {
+    // fork(guides-fields-text): a page that isn't simply the canvas is laid out as an artboard.
+    if (page != hr_output::PdfPage::default() || hr_output::canvas(doc).is_ok_and(|s| s.large()))
+        && let Some(boarded) = hr_output::boarded(doc)
+    {
+        return export_with(&boarded, spot_plates, doc_xmp, page, ctl);
+    }
     ctl.check().map_err(|_| IoError::Cancelled)?;
     let (w, h) = (usize::try_from(doc.size.width).unwrap_or(0), usize::try_from(doc.size.height).unwrap_or(0));
     if w == 0 || h == 0 {
@@ -707,27 +730,38 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
     };
     let fmt = doc.pixel_format();
     let n = fmt.channels().max(1);
-    let dpi = f64::from(doc.resolution_dpi.max(1.0));
     let paper = if doc.mode == ColorMode::Cmyk { 0.0 } else { 1.0 };
     let to8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     let icc = doc.icc_profile.as_ref().map(|p| p.to_vec());
     let plate_count = if spot_plates { plate_channels(doc).count() } else { 0 };
     // Straight alpha, composited here over paper: white in RGB/Gray (1 = full light), zero ink
     // in CMYK (0 = paper).
-    let image_of = |values: &[f32], rect: photocraft_geom::Rect, device: usize| {
+    let image_of = |surface: &photocraft_raster::Surface, rect: photocraft_geom::Rect, device: usize| {
         let mut data = Vec::with_capacity((rect.width() as usize * rect.height() as usize).saturating_mul(device));
-        for px in values.chunks(n) {
-            let a = px.last().copied().unwrap_or(1.0).clamp(0.0, 1.0);
-            for v in px.iter().take(device) {
-                data.push(to8(v * a + paper * (1.0 - a)));
+        hr_output::in_bands(surface, rect, |values| {
+            for px in values.chunks(n) {
+                let a = px.last().copied().unwrap_or(1.0).clamp(0.0, 1.0);
+                for v in px.iter().take(device) {
+                    data.push(to8(v * a + paper * (1.0 - a)));
+                }
             }
-        }
+        });
         PrintImage { width: rect.width(), height: rect.height(), channels: device, data, icc: icc.clone() }
     };
-    let page_of = |image: Option<PrintImage>, rect: photocraft_geom::Rect, page_label: Option<String>| {
-        let (pw, ph) = (f64::from(rect.width()) * 72.0 / dpi, f64::from(rect.height()) * 72.0 / dpi);
-        let plates = if spot_plates { plates_of(doc, rect) } else { Vec::new() };
-        PrintPage { paper: (pw, ph), image, rect: (0.0, 0.0, pw, ph), marks: Marks::default(), description: None, label: None, page_label, plates, hr_boxes: String::new() }
+    let page_of = |image: Option<PrintImage>, sheet: &hr_output::Sheet, page_label: Option<String>| -> std::result::Result<PrintPage, IoError> {
+        let plates = if spot_plates { plates_of(doc, sheet, ctl)? } else { Vec::new() };
+        Ok(PrintPage {
+            paper: sheet.paper(),
+            image,
+            rect: sheet.rect(),
+            marks: Marks::default(),
+            description: None,
+            label: None,
+            page_label,
+            plates,
+            hr_entries: sheet.entries.clone(),
+            hr_large: sheet.large(),
+        })
     };
     let mut warnings = Vec::new();
     let artboards = doc.artboards();
@@ -737,20 +771,25 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
     let mut extras = Vec::new(); // fork(smart-objects-io): artboard pages' own objects
     let (pages, vectors, selection_font) = if !artboards.is_empty() {
         // Every page's encoded pixels are kept until the PDF is assembled; bound that peak.
-        const MAX_PDF_EXPORT_BYTES: u64 = 1 << 30;
-        let page_pixels: u64 = artboards.iter().fold(0u64, |bytes, (_, _, a)| bytes.saturating_add(rect_pixels(a.rect)));
+        // fork(guides-fields-text): 6 GB, for prints of many metres; memory is checked before a save.
+        const MAX_PDF_EXPORT_BYTES: u64 = if cfg!(target_pointer_width = "64") { 6 << 30 } else { 1 << 30 };
+        let sheets = artboards
+            .iter()
+            .filter(|(_, _, a)| a.rect.width() > 0 && a.rect.height() > 0)
+            .map(|(id, name, a)| Ok((*id, hr_output::sheet(doc, *id, name, a.rect, page)?)))
+            .collect::<std::result::Result<std::collections::HashMap<_, _>, IoError>>()?;
+        let page_pixels: u64 = sheets.values().fold(0u64, |px, s| px.saturating_add(u64::from(s.out.0).saturating_mul(u64::from(s.out.1))));
         // A page keeps `device` bytes a pixel for its composite and one a pixel for each plate.
         let retained = page_pixels.saturating_mul((device.unwrap_or(0) + plate_count) as u64);
-        // One page renders at a time: its f32 composite surface plus the region read back from
-        // it, both `n` channels at 4 bytes per pixel. The whole-document canvas is never held.
-        let largest = artboards.iter().map(|(_, _, a)| rect_pixels(a.rect)).max().unwrap_or(0);
-        let temporary = largest.saturating_mul(n as u64).saturating_mul(4).saturating_mul(2);
+        // One page renders at a time: its composite in the document's own sample format, read back
+        // a few rows at a time. The whole-document canvas is never held.
+        let largest = sheets.values().map(|s| rect_pixels(s.image)).max().unwrap_or(0);
+        let temporary = largest.saturating_mul(n as u64).saturating_mul(fmt.sample.bytes() as u64);
         let estimate = retained.saturating_add(temporary);
         if estimate > MAX_PDF_EXPORT_BYTES {
             return Err(IoError::Unsupported(format!(
-                "PDF export would need about {} MB for {} artboards; export them in smaller batches",
-                estimate >> 20,
-                artboards.len()
+                "PDF export would need about {} MB; choose a lower PPI or a smaller scale, or export fewer artboards at a time",
+                estimate >> 20
             )));
         }
         // One document shell is reused for every page. Each page renders a document holding only
@@ -763,35 +802,26 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
         let mut letters = std::collections::BTreeSet::new();
         let boards: Vec<_> = artboards
             .iter()
-            .filter(|(_, _, a)| a.rect.width() > 0 && a.rect.height() > 0)
             // A hidden artboard still gets its page, drawn from its own content rather than left
             // blank by the group's visibility.
-            .filter_map(|(id, name, a)| Some((hr_pages::parts(doc, doc.layer(*id)?, &mut letters), (*name).to_string(), a.rect, hr_boxes::entries(doc, *id, name))))
+            .filter_map(|(id, name, a)| Some((hr_pages::parts(doc, doc.layer(*id)?, &mut letters), (*name).to_string(), a.rect, sheets.get(id)?)))
             .collect();
         let font = selection::SelectionFont::new(boards.iter().flat_map(|(p, ..)| p.texts()));
-        let scale = 72.0 / dpi;
         let mut pages = Vec::with_capacity(boards.len());
         let mut vectors = Vec::with_capacity(boards.len());
         let mut pictures = Vec::new();
-        for (parts, name, rect, (_, uneven)) in &boards {
-            warnings.extend(uneven.clone()); // fork(guides-fields-text)
+        for (parts, name, rect, sheet) in &boards {
+            warnings.extend(sheet.warnings.iter().cloned()); // fork(guides-fields-text)
             let Some(device) = device else {
-                pages.push(page_of(None, *rect, Some(name.clone())));
+                pages.push(page_of(None, sheet, Some(name.clone()))?);
                 vectors.push(String::new());
                 continue;
             };
-            let drawn = hr_pages::page(doc, &mut one, parts, *rect, &font, ctl)?;
-            pages.push(page_of(drawn.under.map(|s| image_of(&s.read_region(*rect), *rect, device)), *rect, Some(name.clone())));
-            vectors.push(if drawn.ops.is_empty() {
-                String::new()
-            } else {
-                format!("q {scale} 0 0 -{scale} {} {} cm\n{}Q\n", -f64::from(rect.x0) * scale, f64::from(rect.y1) * scale, drawn.ops)
-            });
+            let drawn = hr_pages::page(doc, &mut one, parts, (*rect, sheet), &font, ctl)?;
+            pages.push(page_of(drawn.under.map(|(s, area)| image_of(&s, area, device)), sheet, Some(name.clone()))?);
+            vectors.push(if drawn.ops.is_empty() { String::new() } else { sheet.placed(&drawn.ops) });
             extras.push(drawn.extras);
             pictures.extend(hr_pages::pixelated(parts));
-        }
-        for (page, (_, _, _, (boxes, _))) in pages.iter_mut().zip(&boards) {
-            page.hr_boxes.clone_from(boxes); // fork(guides-fields-text)
         }
         if pages.is_empty() {
             return Err(IoError::Unsupported("PDF: the document's artboards have no area".into()));
@@ -815,21 +845,19 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
                 }
             }
             let surface = photocraft_compose::flatten_to_surface(&backdrop, PixelFormat::new(fmt.mode, fmt.sample, true), None);
-            image_of(&surface.read_region(canvas), canvas, device)
+            image_of(&surface, canvas, device)
         });
         // The vector layers, bottom to top, in the document's pixel space (y down), over the
         // image and under the plates.
         let mut vectors = String::new();
+        let sheet = hr_output::canvas(doc)?;
         if !vector_layers.is_empty() {
-            let scale = 72.0 / dpi;
-            let ph = f64::from(doc.size.height) * scale;
-            vectors.push_str(&format!("q {scale} 0 0 -{scale} 0 {ph} cm\n"));
             for (_, ops) in vector_layers.iter().rev() {
                 vectors.push_str(ops);
             }
-            vectors.push_str("Q\n");
+            vectors = sheet.placed(&vectors);
         }
-        (vec![page_of(image, canvas, None)], vec![vectors], selection_font)
+        (vec![page_of(image, &sheet, None)?], vec![vectors], selection_font)
     };
     // The plates are the document's: every page has the same ones, over its own region.
     let plates = pages.first().map(|p| p.plates.as_slice()).unwrap_or_default();
@@ -876,7 +904,8 @@ pub(crate) fn hr_vector_page(
         label: None,
         page_label: None,
         plates: Vec::new(),
-        hr_boxes: String::new(),
+        hr_entries: String::new(),
+        hr_large: false,
     };
     let vectors = format!("q {scale} 0 0 -{scale} 0 {ph} cm\n{ops}Q\n");
     print_pdf_pages(&[page], &[vectors], &selection::SelectionFont::default(), (&[], None), None, ctl)
