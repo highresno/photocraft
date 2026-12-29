@@ -22,6 +22,7 @@ use photocraft_doc::Document;
 
 use crate::{ExportResult, IoError};
 
+pub mod hr_boxes; // fork(guides-fields-text)
 mod hr_pages; // fork(smart-objects-io)
 mod selection;
 mod shapes;
@@ -78,6 +79,8 @@ pub struct PrintPage {
     /// The page's name in the PDF `/PageLabels` tree (Unicode-capable; not drawn on the page).
     pub page_label: Option<String>,
     pub plates: Vec<SpotPlate>,
+    /// fork(guides-fields-text): the page's trim and bleed boxes ([`hr_boxes`]).
+    pub hr_boxes: String,
 }
 
 pub(super) fn pdf_string(s: &str) -> String {
@@ -298,8 +301,8 @@ fn print_pdf_pages(
         obj(
             &mut out,
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.2} {ph:.2}] /Resources << /XObject << {xobjects}>> {ext_gstate}/Font << /F1 {font_obj} 0 R /FSelect {selection_base} 0 R >> >> /Contents {} 0 R >>",
-                objects.contents
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.2} {ph:.2}]{} /Resources << /XObject << {xobjects}>> {ext_gstate}/Font << /F1 {font_obj} 0 R /FSelect {selection_base} 0 R >> >> /Contents {} 0 R >>",
+                page.hr_boxes, objects.contents
             )
             .as_bytes(),
         );
@@ -724,7 +727,7 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
     let page_of = |image: Option<PrintImage>, rect: photocraft_geom::Rect, page_label: Option<String>| {
         let (pw, ph) = (f64::from(rect.width()) * 72.0 / dpi, f64::from(rect.height()) * 72.0 / dpi);
         let plates = if spot_plates { plates_of(doc, rect) } else { Vec::new() };
-        PrintPage { paper: (pw, ph), image, rect: (0.0, 0.0, pw, ph), marks: Marks::default(), description: None, label: None, page_label, plates }
+        PrintPage { paper: (pw, ph), image, rect: (0.0, 0.0, pw, ph), marks: Marks::default(), description: None, label: None, page_label, plates, hr_boxes: String::new() }
     };
     let mut warnings = Vec::new();
     let artboards = doc.artboards();
@@ -763,14 +766,15 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
             .filter(|(_, _, a)| a.rect.width() > 0 && a.rect.height() > 0)
             // A hidden artboard still gets its page, drawn from its own content rather than left
             // blank by the group's visibility.
-            .filter_map(|(id, name, a)| Some((hr_pages::parts(doc, doc.layer(*id)?, &mut letters), (*name).to_string(), a.rect)))
+            .filter_map(|(id, name, a)| Some((hr_pages::parts(doc, doc.layer(*id)?, &mut letters), (*name).to_string(), a.rect, hr_boxes::entries(doc, *id, name))))
             .collect();
-        let font = selection::SelectionFont::new(boards.iter().flat_map(|(p, _, _)| p.texts()));
+        let font = selection::SelectionFont::new(boards.iter().flat_map(|(p, ..)| p.texts()));
         let scale = 72.0 / dpi;
         let mut pages = Vec::with_capacity(boards.len());
         let mut vectors = Vec::with_capacity(boards.len());
         let mut pictures = Vec::new();
-        for (parts, name, rect) in &boards {
+        for (parts, name, rect, (_, uneven)) in &boards {
+            warnings.extend(uneven.clone()); // fork(guides-fields-text)
             let Some(device) = device else {
                 pages.push(page_of(None, *rect, Some(name.clone())));
                 vectors.push(String::new());
@@ -785,6 +789,9 @@ pub fn export_with(doc: &Document, spot_plates: bool, doc_xmp: Option<&str>, ctl
             });
             extras.push(drawn.extras);
             pictures.extend(hr_pages::pixelated(parts));
+        }
+        for (page, (_, _, _, (boxes, _))) in pages.iter_mut().zip(&boards) {
+            page.hr_boxes.clone_from(boxes); // fork(guides-fields-text)
         }
         if pages.is_empty() {
             return Err(IoError::Unsupported("PDF: the document's artboards have no area".into()));
@@ -869,6 +876,7 @@ pub(crate) fn hr_vector_page(
         label: None,
         page_label: None,
         plates: Vec::new(),
+        hr_boxes: String::new(),
     };
     let vectors = format!("q {scale} 0 0 -{scale} 0 {ph} cm\n{ops}Q\n");
     print_pdf_pages(&[page], &[vectors], &selection::SelectionFont::default(), (&[], None), None, ctl)

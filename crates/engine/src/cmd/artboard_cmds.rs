@@ -714,6 +714,11 @@ fn artboards_to_files(s: &mut Session, p: &Value) -> Result<Value> {
 /// A minimal PDF with one page per JPEG image: (width px, height px, dpi, JPEG bytes).
 /// Pages are sized so the image prints at its resolution.
 pub fn raster_pdf(pages: &[(u32, u32, f32, Vec<u8>)]) -> Vec<u8> {
+    raster_pdf_with(pages, &[])
+}
+
+/// fork(guides-fields-text): [`raster_pdf`] with each page's trim and bleed boxes (`hr_boxes`).
+fn raster_pdf_with(pages: &[(u32, u32, f32, Vec<u8>)], boxes: &[String]) -> Vec<u8> {
     let mut out: Vec<u8> = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec();
     let mut offsets: Vec<usize> = Vec::new();
     let mut obj = |out: &mut Vec<u8>, body: &[u8]| {
@@ -730,10 +735,11 @@ pub fn raster_pdf(pages: &[(u32, u32, f32, Vec<u8>)]) -> Vec<u8> {
         let k = 72.0 / f64::from(dpi.max(1.0));
         let (pw, ph) = (f64::from(*w) * k, f64::from(*h) * k);
         let (contents, image) = (4 + i * 3, 5 + i * 3);
+        let more = boxes.get(i).map(String::as_str).unwrap_or_default();
         obj(
             &mut out,
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.3} {ph:.3}] /Resources << /XObject << /Im0 {image} 0 R >> >> /Contents {contents} 0 R >>"
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.3} {ph:.3}]{more} /Resources << /XObject << /Im0 {image} 0 R >> >> /Contents {contents} 0 R >>"
             )
             .as_bytes(),
         );
@@ -765,7 +771,11 @@ fn artboards_to_pdf(s: &mut Session, p: &Value) -> Result<Value> {
     let doc = d.doc.clone();
     let quality = f64_param(p, "quality").or(Some(10.0));
     let mut pages = Vec::new();
+    let (mut boxes, mut warnings) = (Vec::new(), Vec::new()); // fork(guides-fields-text)
     for one in chosen_documents(&doc, p)? {
+        let (own, uneven) = one.artboards().first().map(|(id, name, _)| photocraft_io::pdf::hr_boxes::entries(&one, *id, name)).unwrap_or_default();
+        boxes.push(own);
+        warnings.extend(uneven);
         let buf = photocraft_compose::flatten(&one).over_background([1.0, 1.0, 1.0]);
         let fmt = PixelFormat::new(ColorMode::Rgb, SampleType::U8, true);
         let mut flat = Document::new(&one.name, one.size, ColorMode::Rgb, SampleType::U8);
@@ -779,8 +789,8 @@ fn artboards_to_pdf(s: &mut Session, p: &Value) -> Result<Value> {
     if pages.is_empty() {
         return Err(bad(cmd, "no matching artboards"));
     }
-    write_file(&path, &raster_pdf(&pages))?;
-    Ok(json!({"path": path, "pages": pages.len()}))
+    write_file(&path, &raster_pdf_with(&pages, &boxes))?;
+    Ok(json!({"path": path, "pages": pages.len(), "warnings": warnings}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {
