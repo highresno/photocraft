@@ -72,6 +72,7 @@ impl Session {
     /// [`Self::active_layer_stamp`]). Every path that can change either calls this after it.
     pub(crate) fn note_layer_change(&mut self, before: Option<(photocraft_doc::DocId, Option<LayerId>)>) {
         if self.active_layer_stamp() != before {
+            crate::artboard_cmds::hr_canvas::note_active(self); // fork(artboards): UPSTREAM.md › Export As exports the artboard you choose
             self.active_layer_changes = self.active_layer_changes.wrapping_add(1);
         }
     }

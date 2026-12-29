@@ -207,6 +207,19 @@ fn select_all_and_flat_exports_are_the_active_board() {
     assert_ne!(rect_of(&s, a), rb);
 }
 
+/// Picking another board and exporting at once writes that board. Before, the export asked for the
+/// active layer recorded when the pick started, so it wrote the board picked before.
+#[test]
+fn a_flat_export_right_after_picking_a_board_is_that_board() {
+    let (mut s, a, b) = two_boards();
+    for board in [a, b, a] {
+        s.execute("layer.select", json!({"layer": board.0})).unwrap();
+        let doc = &s.active().unwrap().doc;
+        let noted = photocraft_engine::artboard_cmds::hr_canvas::noted_active(doc).unwrap();
+        assert_eq!(doc.artboard_of(noted), Some(board));
+    }
+}
+
 #[test]
 fn the_ruler_zero_point_is_kept_relative_to_the_board() {
     let (mut s, _, b) = two_boards();

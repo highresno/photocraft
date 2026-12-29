@@ -88,6 +88,8 @@ asks for a round.
   (one file each, named as Layer › Export As names several layers). A typed Width no longer
   squeezes the picture. Save for Web shows the active board too. The preview of a big picture is
   flattened small first instead of resizing every layer, and its spinner is visible.
+- Every flat output (Save As TIFF/PNG…, Quick Export, Print) follows a board picked just before:
+  the active layer is now recorded when it changes, not only when the next command starts.
 - Why: Magnus (2026-12-29, decision card): the numbers did not follow the artboard.
 - Files: own `ui-egui/src/dialogs/hr_export_boards.rs`; hooks in `dialogs/export_dialog.rs`
   (`write_batch` is the file loop shared by layers and boards), `dialogs/file_ui/web.rs`,
