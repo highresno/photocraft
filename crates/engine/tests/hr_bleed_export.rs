@@ -78,7 +78,7 @@ fn a_pdf_has_the_trim_line_only_while_the_bleed_guides_give_one() {
     assert!((mm(v[2] - v[0]) - 54.0).abs() < 0.1 && (mm(v[3] - v[1]) - 84.0).abs() < 0.1, "{v:?}");
 
     // Every way the app saves one board, and Artboards to PDF.
-    let (one, _) = photocraft_engine::file_cmds::for_file(doc(&s), "a.pdf");
+    let (one, _) = photocraft_engine::file_cmds::for_file(doc(&s), "a.pdf", None);
     assert!(matches!(trim(&one, b), Trim::At(_)));
     let path = std::env::temp_dir().join(format!("hr-bleed-{}.pdf", std::process::id()));
     s.execute("file.export.artboardsToPdf", json!({"path": path.to_str().unwrap()})).unwrap();
@@ -119,7 +119,7 @@ fn a_print_of_many_metres_gets_the_scale_and_ppi_asked_for() {
     use photocraft_io::pdf::hr_output::{PdfPage, sheet};
     let mut d = Document::new("wall", Size::new(42605, 9156), ColorMode::Rgb, SampleType::U8);
     d.resolution_dpi = 72.0;
-    let page = |scale, ppi| sheet(&d, LayerId(0), "", d.bounds(), PdfPage { scale, ppi: Some(ppi), bleed: true });
+    let page = |scale, ppi| sheet(&d, LayerId(0), "", d.bounds(), &PdfPage { scale, ppi: Some(ppi), ..Default::default() });
     let s = page(10.0, 100.0).unwrap();
     assert_eq!(s.pixels, (5917, 1272));
     assert!(near(&[s.mm.0, s.mm.1], &[1503.0, 323.0]), "{:?}", s.mm);
@@ -140,17 +140,17 @@ fn pdf_options_scale_the_page_and_its_bleed_and_leave_the_document_alone() {
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("edit.fill", json!({"contents": "color", "color": "#2060a0"})).unwrap();
     let before = doc(&s).clone();
-    let (one, _) = photocraft_engine::file_cmds::for_file(doc(&s), "a.pdf");
+    let (one, _) = photocraft_engine::file_cmds::for_file(doc(&s), "a.pdf", None);
     let save = |page| export(&one, "a.pdf", &ExportOptions { pdf_page: page, ..Default::default() }).unwrap().bytes;
     let mm = 72.0 / 25.4;
 
-    let half = save(PdfPage { scale: 2.0, ppi: Some(100.0), bleed: true });
+    let half = save(PdfPage { scale: 2.0, ppi: Some(100.0), ..Default::default() });
     let text = String::from_utf8_lossy(&half);
     assert!(near(&page_box(&text, "MediaBox"), &[0.0, 0.0, 30.015 * mm, 45.0 * mm]), "{:?}", page_box(&text, "MediaBox"));
     assert!((page_box(&text, "TrimBox")[0] - 1.5 * mm).abs() < 0.02);
     assert!(text.contains("/Width 118 /Height 177"));
 
-    let cut = save(PdfPage { scale: 1.0, ppi: Some(150.0), bleed: false });
+    let cut = save(PdfPage { scale: 1.0, ppi: Some(150.0), bleed: false, ..Default::default() });
     let text = String::from_utf8_lossy(&cut);
     assert!(near(&page_box(&text, "MediaBox")[2..], &[54.03 * mm, 84.0 * mm]), "{:?}", page_box(&text, "MediaBox"));
     assert!(!text.contains("TrimBox"));
@@ -181,4 +181,25 @@ fn pdf_options_scale_the_page_and_its_bleed_and_leave_the_document_alone() {
         assert!(ask(&mut s, bad.clone()).is_err(), "{bad}");
     }
     assert!(!path.exists());
+}
+
+/// Magnus's first real print: one of several artboards, 3230 x 3230 mm at 1:1.
+#[test]
+fn a_large_artboard_among_others_keeps_its_size_and_trim_line() {
+    use photocraft_io::pdf::hr_output::PdfPage;
+    hr_model::set_enabled(true);
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 9156, "height": 9156, "resolution": 72})).unwrap();
+    let b = LayerId(s.execute("layer.new.artboard", json!({"rect": [9400, 0, 9156, 9156]})).unwrap()["layer"].as_u64().unwrap());
+    s.execute("layer.new.artboard", json!({"rect": [18800, 0, 9156, 9156]})).unwrap();
+    bleed_on(&mut s, b, 10.0);
+    let page = PdfPage { ppi: Some(72.0), ..Default::default() };
+    let (one, _) = photocraft_engine::file_cmds::for_file(doc(&s), "a.pdf", Some(&page));
+    let bytes = export(&one, "a.pdf", &ExportOptions { pdf_page: page, ..Default::default() }).unwrap().bytes;
+    let text = String::from_utf8_lossy(&bytes);
+    let mm = 72.0 / 25.4;
+    assert!(near(&page_box(&text, "MediaBox"), &[0.0, 0.0, 9156.0, 9156.0]), "3230 mm");
+    assert!(near(&page_box(&text, "BleedBox"), &[0.0, 0.0, 9156.0, 9156.0]));
+    assert!(near(&page_box(&text, "TrimBox"), &[10.0 * mm, 10.0 * mm, 9156.0 - 10.0 * mm, 9156.0 - 10.0 * mm]), "{:?}", page_box(&text, "TrimBox"));
+    assert!(!text.contains("UserUnit"));
 }

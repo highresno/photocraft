@@ -263,12 +263,12 @@ impl PhotocraftApp {
                 // Confirming the document's own file: ask first if another app changed it (#6596).
                 if plain_save
                     && own.as_deref() == Some(path.as_str())
-                    && let Some(r) = crate::disk_change_prompt::intercept(app, doc, &path, true, choices)
+                    && let Some(r) = crate::disk_change_prompt::intercept(app, doc, &path, true, choices.clone())
                 {
                     return r;
                 }
                 // fork(smart-objects-io): say what the file can't hold before writing it.
-                if let Some(r) = crate::dialogs::hr_save_loss_prompt::intercept(app, &path, false, choices) {
+                if let Some(r) = crate::dialogs::hr_save_loss_prompt::intercept(app, &path, false, choices.clone()) {
                     return r;
                 }
                 let from = app.session.journal.len();
@@ -328,7 +328,7 @@ impl PhotocraftApp {
         if self.save_options_open() {
             return Err(SAVE_OPTIONS_OPEN.into());
         }
-        let r = self.write_save(path, None, choices)?;
+        let r = self.write_save(path, None, choices.clone())?;
         // JPEG Options are recorded only where they change something
         // ([`jpeg_options_ui::plain_save_step`]); the Targa and DDS answers as given.
         let mut step = jpeg_options_ui::plain_save_step(choices.jpeg);
@@ -380,7 +380,7 @@ impl PhotocraftApp {
     /// Targa, DDS or JPEG answer), so an action being recorded keeps it (#2032).
     fn save_as_step(&mut self, path: String, tiff_layers: Option<bool>, choices: FormatChoices) -> Result<Value, String> {
         let mut step = self.save_as_record(&path);
-        let r = self.write_save(path, tiff_layers, choices)?;
+        let r = self.write_save(path, tiff_layers, choices.clone())?;
         if let Some(layers) = tiff_layers {
             step["tiffLayers"] = layers.into();
         }
@@ -485,10 +485,7 @@ impl PhotocraftApp {
                         | "tiffCompression"
                         | "tiffTransparency"
                         | "tiffPyramid"
-                        | "pdfScale"
-                        | "pdfPpi"
-                        | "pdfBleed"
-                )
+                ) || photocraft_engine::file_cmds::PDF_PAGE_KEYS.contains(&k.as_str())
             })
         {
             let mut step = step.clone();

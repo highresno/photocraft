@@ -42,23 +42,42 @@ asks for a round.
 
 ### PDF Options (since 2026-12-29)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
-- What: Save As and Save a Copy to a PDF ask for Scale (1:1, 1:2, 1:5, 1:10, 1:20 or Custom), PPI and
-  Include Bleed, and show the size the page gets in mm and px. The PPI is the written file's own:
-  1:10 at 100 PPI is a 100 PPI file. Bleed scales along; without it the page ends at the bleed
-  guides. The document stays as it is, and vectors and text stay vectors and text. A page longer
-  than 5080 mm is written with a page unit (PDF 1.6), and the save says some programs show it
-  smaller. Prints of many metres can be saved at all (the original stopped at an estimated 1 GB).
-- Why: Magnus (2026-12-29): he sends large prints as 1:10 PDFs with a PPI he picks himself.
+- What: Save As, Save a Copy and Artboards to PDF open one window before writing a PDF.
+  - **Preset**: Print (PDF/X-4), Print (PDF/X-1a), Proof (sRGB, JPEG, at most 150 PPI), Custom, and saved
+    presets (the + beside the menu), which hold every setting. The print presets leave Scale and PPI
+    alone. A setting changed by hand turns the preset to Custom. The last preset comes back.
+  - **Artboards**: the active one, all with a page each, or all on one page as they lie.
+  - **Scale** (1:1 to 1:20 or Custom) and **PPI**, the written file's own: 1:10 at 100 PPI is a
+    100 PPI file. The document stays as it is, and vectors and text stay vectors and text.
+  - **Bleed**, in the file's unit, measured inwards from the artboard's edge. It starts at what New
+    Bleed Guide's guides give, and scales along. Without Include Bleed the page ends at the trim line.
+  - **Standard**, **Color Profile** (the document's, sRGB, one on the PC or a file) and
+    **Compression**. Only the file is converted, never the document.
+  - The size of the page and of what is left inside the trim line, or that there is no bleed.
+  - PDF/X is refused, not mislabelled, without a real press's CMYK profile (the app's own only
+    resembles one), with a page past 5080 mm, or for X-1a with an ICC version 4 profile.
+- Why: Magnus (2026-12-29): he sends large prints as 1:10 PDFs with a PPI he picks himself, and asked
+  for the best version, with standard presets as in Photoshop, to send straight to the print shop.
 - How: `io::pdf::hr_output::sheet` lays an artboard out (what the page shows, its unit, its pixels);
-  the page matrix scales, and only pictures are resampled (Image Size's Bicubic Automatic). Commands
-  take `pdfScale`, `pdfPpi` and `pdfBleed`, which skip the window.
-- Files: own `io/src/pdf/hr_output.rs`, `engine/src/cmd/file_cmds/hr_pdf_page.rs`,
-  `ui-egui/src/dialogs/hr_pdf_options_ui.rs`; hooks in `io/src/{lib,pdf,export_estimate}.rs`,
-  `io/src/pdf/hr_pages.rs`, `engine/src/cmd/file_cmds.rs` and `file_cmds/save.rs`,
-  `automation/src/rpc.rs`, `ui-egui/src/{app,lib,dialogs,services}.rs`, `app/{files,frame}.rs`,
-  `menus/view_cmds/dialogs.rs`.
-- On sync: keep our `export_with` page argument; if upstream adds PDF options of its own, put the
-  scale, PPI and bleed in its window and drop ours.
+  the page matrix scales, and only pictures are resampled (Image Size's Bicubic Automatic).
+  `hr_ink::Ink` converts pictures and drawing operators (relative colorimetric, black point
+  compensation) as they are written; `hr_standard` has PDF/X's rules, output intent and metadata.
+  X-1a joins everything see-through and what is under it into one opaque CMYK picture
+  (`hr_pages::Parts::flatten`). Commands take `file_cmds::PDF_PAGE_KEYS`, which skip the window.
+  Profiles Adobe's apps installed are listed too (`installed_profiles::profile_dirs`).
+  The original's `raster_pdf` (JPEG pages for Artboards to PDF) is gone.
+- Checked with a separate script for the rules of ISO 15930-1 and -7, qpdf, and Ghostscript and
+  Poppler renders. Not in Acrobat's Preflight or at a print shop.
+- Files: own `io/src/pdf/hr_output.rs`, `hr_ink.rs`, `hr_standard.rs`,
+  `engine/src/cmd/file_cmds/hr_pdf_page.rs`, `engine/tests/hr_pdf_print.rs`,
+  `ui-egui/src/dialogs/hr_pdf_options_ui.rs` and `hr_pdf_form.rs`; hooks in
+  `io/src/{lib,pdf,export_estimate}.rs`, `io/src/pdf/{hr_pages,text}.rs`,
+  `engine/src/cmd/{file_cmds,artboard_cmds}.rs`, `file_cmds/save.rs` (`for_file` takes the page),
+  `engine/src/installed_profiles.rs`, `automation/src/rpc.rs`, `apps/photocraft/src/services.rs`,
+  `ui-egui/src/{app,lib,dialogs,services}.rs`, `app/{files,frame}.rs`, `menus/view_cmds/dialogs.rs`.
+  `SaveOpts` and `FormatChoices` are `Clone`, no longer `Copy`.
+- On sync: keep our `export_with` page argument; if upstream adds PDF options of its own, put ours in
+  its window and drop what it has.
 
 ### Guides and bleed in PSD and PDF (since 2026-12-29)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)

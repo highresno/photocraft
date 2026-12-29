@@ -205,7 +205,7 @@ mod tests {
             g.artboard = Some(photocraft_doc::Artboard::new(doc.bounds()));
         }
         doc.layers = vec![board];
-        let (out, _) = crate::file_cmds::for_file(&doc, "a.svg");
+        let (out, _) = crate::file_cmds::for_file(&doc, "a.svg", None);
         let r = photocraft_io::export(&out, "a.svg", &Default::default()).unwrap();
         let svg = String::from_utf8(r.bytes).unwrap();
         assert!(svg.matches("<path").count() >= 2, "the shape and the text are vectors: {}", &svg[..svg.len().min(600)]);

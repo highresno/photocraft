@@ -7,14 +7,13 @@
 //! `layer.translate`) moves the board with its contents. The canvas grows to fit every board,
 //! in every direction, like Photoshop's auto-expanding artboard canvas ([`fit_canvas`]).
 
-use photocraft_color::{Color, ColorMode, PixelFormat, SampleType};
+use photocraft_color::{Color, ColorMode, SampleType};
 use photocraft_doc::{Artboard, ArtboardBackground, Document, Layer, LayerContent, LayerId, Size};
 use photocraft_geom::{Affine, Rect};
-use photocraft_raster::Surface;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, color_param, int, int_i32};
-use crate::file_cmds::{SaveOpts, encode, f64_param, join, native_doc, sanitize, save_doc, stem, str_param, write_file};
+use crate::file_cmds::{SaveOpts, f64_param, join, native_doc, sanitize, save_doc, stem, str_param};
 use crate::{EngineError, Result, Session};
 
 // fork(artboards): Illustrator-style artboards (UPSTREAM.md › Illustrator-style artboards).
@@ -702,7 +701,7 @@ fn artboards_to_files(s: &mut Session, p: &Value) -> Result<Value> {
         // Names may be identical, or collide after sanitizing or filesystem case folding.
         let name = if prefix.is_empty() { format!("{i:04}_{}", sanitize(&one.name)) } else { format!("{}_{i:04}_{}", sanitize(&prefix), sanitize(&one.name)) };
         let path = join(&dir, &format!("{name}.{format}"));
-        save_doc(&one, &path, save)?;
+        save_doc(&one, &path, save.clone())?;
         files.push(path);
     }
     if files.is_empty() {
@@ -711,89 +710,28 @@ fn artboards_to_files(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"files": files}))
 }
 
-/// A minimal PDF with one page per JPEG image: (width px, height px, dpi, JPEG bytes).
-/// Pages are sized so the image prints at its resolution.
-pub fn raster_pdf(pages: &[(u32, u32, f32, Vec<u8>)]) -> Vec<u8> {
-    raster_pdf_with(pages, &[])
-}
-
-/// fork(guides-fields-text): [`raster_pdf`] with each page laid out as `sheets` says (size, trim and bleed).
-fn raster_pdf_with(pages: &[(u32, u32, f32, Vec<u8>)], sheets: &[photocraft_io::pdf::hr_output::Sheet]) -> Vec<u8> {
-    let mut out: Vec<u8> = if sheets.iter().any(|s| s.large()) { b"%PDF-1.6\n%\xe2\xe3\xcf\xd3\n".to_vec() } else { b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec() };
-    let mut offsets: Vec<usize> = Vec::new();
-    let mut obj = |out: &mut Vec<u8>, body: &[u8]| {
-        offsets.push(out.len());
-        out.extend_from_slice(format!("{} 0 obj\n", offsets.len()).as_bytes());
-        out.extend_from_slice(body);
-        out.extend_from_slice(b"\nendobj\n");
-    };
-    // Objects: 1 catalog, 2 page tree, then per page: page, contents, image.
-    let kids: Vec<String> = (0..pages.len()).map(|i| format!("{} 0 R", 3 + i * 3)).collect();
-    obj(&mut out, b"<< /Type /Catalog /Pages 2 0 R >>");
-    obj(&mut out, format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()).as_bytes());
-    for (i, (w, h, dpi, jpeg)) in pages.iter().enumerate() {
-        let k = 72.0 / f64::from(dpi.max(1.0));
-        let sheet = sheets.get(i);
-        let (pw, ph) = sheet.map_or((f64::from(*w) * k, f64::from(*h) * k), |s| s.paper());
-        let (contents, image) = (4 + i * 3, 5 + i * 3);
-        let more = sheet.map(|s| s.entries.as_str()).unwrap_or_default();
-        obj(
-            &mut out,
-            format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.3} {ph:.3}]{more} /Resources << /XObject << /Im0 {image} 0 R >> >> /Contents {contents} 0 R >>"
-            )
-            .as_bytes(),
-        );
-        let stream = format!("q {pw:.3} 0 0 {ph:.3} 0 0 cm /Im0 Do Q");
-        obj(&mut out, format!("<< /Length {} >>\nstream\n{stream}\nendstream", stream.len()).as_bytes());
-        let mut img = format!(
-            "<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",
-            jpeg.len()
-        )
-        .into_bytes();
-        img.extend_from_slice(jpeg);
-        img.extend_from_slice(b"\nendstream");
-        obj(&mut out, &img);
-    }
-    let xref = out.len();
-    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len() + 1).as_bytes());
-    for o in &offsets {
-        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
-    }
-    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", offsets.len() + 1).as_bytes());
-    out
-}
-
-/// File › Export › Artboards to PDF: one page per board (flattened over white, JPEG-encoded).
+/// File › Export › Artboards to PDF. fork(guides-fields-text): the PDF every save writes, with a
+/// page per board unless `pdfArtboards` says otherwise (UPSTREAM.md › PDF Options).
 fn artboards_to_pdf(s: &mut Session, p: &Value) -> Result<Value> {
+    use photocraft_io::pdf::hr_output::Boards;
     let cmd = "file.export.artboardsToPdf";
     let path = str_param(p, "path", cmd)?.to_string();
-    let d = s.active().ok_or(EngineError::NoDocument)?;
-    let doc = d.doc.clone();
-    let quality = f64_param(p, "quality").or(Some(10.0));
-    let mut pages = Vec::new();
-    let (mut sheets, mut warnings) = (Vec::new(), Vec::new()); // fork(guides-fields-text)
-    for one in chosen_documents(&doc, p)? {
-        if let Some((id, name, a)) = one.artboards().first() {
-            let sheet = photocraft_io::pdf::hr_output::sheet(&one, *id, name, a.rect, Default::default()).map_err(|e| EngineError::Other(e.to_string()))?;
-            warnings.extend(sheet.warnings.iter().cloned());
-            sheets.push(sheet);
-        }
-        let buf = photocraft_compose::flatten(&one).over_background([1.0, 1.0, 1.0]);
-        let fmt = PixelFormat::new(ColorMode::Rgb, SampleType::U8, true);
-        let mut flat = Document::new(&one.name, one.size, ColorMode::Rgb, SampleType::U8);
-        let mut surf = Surface::new(fmt);
-        let vals: Vec<f32> = buf.px.iter().flat_map(|px| photocraft_raster::from_rgba(&fmt, *px)).collect();
-        surf.write_region(one.bounds(), &vals);
-        flat.layers.push(Layer::new("Background", LayerContent::Raster(surf)));
-        let (jpeg, _) = encode(&flat, "page.jpg", quality)?;
-        pages.push((one.size.width, one.size.height, doc.resolution_dpi, jpeg));
+    let mut save = SaveOpts::from_params(s, p, cmd)?;
+    let page = std::sync::Arc::make_mut(&mut save.pdf_page);
+    if p.get("pdfArtboards").is_none_or(Value::is_null) {
+        page.boards = Boards::All;
     }
-    if pages.is_empty() {
+    page.jpeg = page.jpeg.or(f64_param(p, "quality").map(|q| q.clamp(0.0, 12.0).round() as u8));
+    let boards = page.boards;
+    let mut doc = s.active().ok_or(EngineError::NoDocument)?.doc.as_ref().clone();
+    let chosen = chosen_artboards(&doc, p);
+    if chosen.is_empty() {
         return Err(bad(cmd, "no matching artboards"));
     }
-    write_file(&path, &raster_pdf_with(&pages, &sheets))?;
-    Ok(json!({"path": path, "pages": pages.len(), "warnings": warnings}))
+    doc.layers.retain(|l| l.artboard().is_none() || chosen.contains(&l.id));
+    let warnings = save_doc(&doc, &path, save)?;
+    let pages = if boards == Boards::All { chosen.len() } else { 1 };
+    Ok(json!({"path": path, "pages": pages, "warnings": warnings}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -872,7 +810,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "file.export.artboardsToPdf",
             "Artboards to PDF…",
             &["File", "Export"],
-            r##"{"path":str (.pdf),"artboards":[id]?,"quality":0..12=10} → {path, pages} (one raster page per board)"##,
+            r##"{"path":str (.pdf),"artboards":[id]?,"quality":0..12? (pictures as JPEG; unset, lossless), and file.saveACopy's pdf options (pdfArtboards = all)} → {path, pages, warnings}"##,
             export_artboards,
             artboards_to_pdf
         ),

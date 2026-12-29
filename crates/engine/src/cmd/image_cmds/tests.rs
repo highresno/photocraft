@@ -1156,7 +1156,7 @@ fn thirty_two_bit_looks_the_same() {
         assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1.5 / 255.0), "{a:?} became {b:?}");
     }
     // Photoshop holds linear light in 32-bit files (27.11: grey 128 is 0.2159, 32 is 0.0144).
-    let (psd, _) = crate::file_cmds::for_file(doc(&s), "a.psd");
+    let (psd, _) = crate::file_cmds::for_file(doc(&s), "a.psd", None);
     let px = psd.layers[1].source_surface().unwrap().pixel(0, 0);
     for (got, want) in px.iter().zip([0.2159, 0.0144, 1.0, 128.0 / 255.0]) {
         assert!((got - want).abs() < 2e-4, "{px:?}");

@@ -500,7 +500,7 @@ fn save_through(
     let interrupt = photocraft_raster::Interrupt::new(&cancelled, &progress);
     let r = crate::crash_guard::guard("Save", || {
         // fork(smart-objects-io): the file every save writes (UPSTREAM.md › Fixes from the full app test).
-        let (doc, notes) = photocraft_engine::file_cmds::for_file(doc, path);
+        let (doc, notes) = photocraft_engine::file_cmds::for_file(doc, path, Some(&settings.pdf_page));
         let mut r = photocraft_io::encode_with(&doc, path, &opts, &interrupt).map_err(|e| e.to_string())?;
         r.warnings.splice(0..0, notes);
         Ok(r)
@@ -805,7 +805,7 @@ pub fn native(automation: Option<photocraft_automation::AuthorizedWorkspace>) ->
         export: Some(Box::new(|doc: &Document, path: &str, settings: &photocraft_ui_egui::ExportSettings| {
             let opts = export_options(settings);
             crate::crash_guard::guard("Export", || {
-                let (doc, mut notes) = photocraft_engine::file_cmds::for_file(doc, path); // fork(smart-objects-io)
+                let (doc, mut notes) = photocraft_engine::file_cmds::for_file(doc, path, Some(&settings.pdf_page)); // fork(smart-objects-io)
                 let r = photocraft_io::export(&doc, path, &opts).map_err(|e| e.to_string())?;
                 notes.extend(r.warnings);
                 Ok((r.bytes, notes))

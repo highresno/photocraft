@@ -22,8 +22,10 @@ use photocraft_doc::Document;
 
 use crate::{ExportResult, IoError};
 
+pub mod hr_ink; // fork(guides-fields-text)
 pub mod hr_output; // fork(guides-fields-text)
 mod hr_pages; // fork(smart-objects-io)
+pub mod hr_standard; // fork(guides-fields-text)
 mod selection;
 mod shapes;
 mod text;
@@ -190,7 +192,7 @@ fn image_object(width: u32, height: u32, colour_space: &str, data: &[u8]) -> Vec
 
 /// A one-page PDF.
 pub fn print_pdf(page: &PrintPage) -> Vec<u8> {
-    print_pdf_pages(std::slice::from_ref(page), &[String::new()], &selection::SelectionFont::default(), (&[], None), None, &photocraft_raster::Interrupt::NONE)
+    print_pdf_pages(std::slice::from_ref(page), &[String::new()], &selection::SelectionFont::default(), (&[], None), (None, &hr_standard::Press::default()), &photocraft_raster::Interrupt::NONE)
         .unwrap_or_default()
 }
 
@@ -209,7 +211,8 @@ fn print_pdf_pages(
     // fork(smart-objects-io): what artboard pages' operators refer to, and the document's profile
     // with its channel count for pages without a picture.
     (extras, page_icc): (&[hr_pages::Extras], Option<(&Vec<u8>, usize)>),
-    xmp: Option<&str>,
+    // fork(guides-fields-text): the kind of file, with the packet.
+    (xmp, press): (Option<&str>, &hr_standard::Press<'_>),
     ctl: &photocraft_raster::Interrupt,
 ) -> std::result::Result<Vec<u8>, IoError> {
     if ctl.check().is_err() {
@@ -224,6 +227,9 @@ fn print_pdf_pages(
         && let Some(minor) = out.get_mut(7)
     {
         *minor = b'6';
+    }
+    if let (Some(s), Some(minor)) = (&press.standard, out.get_mut(7)) {
+        *minor = s.standard.minor();
     }
     let mut offsets: Vec<usize> = Vec::new();
     let mut obj = |out: &mut Vec<u8>, body: &[u8]| {
@@ -272,10 +278,14 @@ fn print_pdf_pages(
     let selection_base = next;
     let selection_objects = selection_font.objects(selection_base);
     let labels_obj = labels_on.then_some(selection_base + selection_objects.len());
+    // fork(guides-fields-text): PDF/X's own objects come last.
+    let standard_base = selection_base + selection_objects.len() + usize::from(labels_on);
+    let standard = press.standard.as_ref().map(|s| s.parts(standard_base));
+    let intents = standard.as_ref().map(|s| s.catalog.as_str()).unwrap_or_default();
 
     let metadata = xmp_obj.map(|o| format!(" /Metadata {o} 0 R")).unwrap_or_default();
     let page_labels = labels_obj.map(|o| format!(" /PageLabels {o} 0 R")).unwrap_or_default();
-    obj(&mut out, format!("<< /Type /Catalog /Pages 2 0 R{metadata}{page_labels} >>").as_bytes());
+    obj(&mut out, format!("<< /Type /Catalog /Pages 2 0 R{metadata}{page_labels}{intents} >>").as_bytes());
     let kids = page_objects.iter().map(|p| format!("{} 0 R", p.page)).collect::<Vec<_>>().join(" ");
     obj(&mut out, format!("<< /Type /Pages /Kids [{kids}] /Count {n} >>").as_bytes());
     for (i, (page, objects)) in pages.iter().zip(&page_objects).enumerate() {
@@ -306,10 +316,14 @@ fn print_pdf_pages(
             };
             ext_gstate.push_str(&format!("/ColorSpace << /{default} [/ICCBased {o} 0 R] >> "));
         }
+        // fork(guides-fields-text): PDF/X takes no font that isn't in the file, and see-through things
+        // are mixed in the press's inks.
+        let f1 = if standard.is_some() { String::new() } else { format!("/F1 {font_obj} 0 R ") };
+        let group = if standard.is_some() && extra.is_some_and(hr_pages::Extras::transparent) { " /Group << /S /Transparency /CS /DeviceCMYK >>" } else { "" };
         obj(
             &mut out,
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.2} {ph:.2}]{} /Resources << /XObject << {xobjects}>> {ext_gstate}/Font << /F1 {font_obj} 0 R /FSelect {selection_base} 0 R >> >> /Contents {} 0 R >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.2} {ph:.2}]{}{group} /Resources << /XObject << {xobjects}>> {ext_gstate}/Font << {f1}/FSelect {selection_base} 0 R >> >> /Contents {} 0 R >>",
                 page.hr_entries, objects.contents
             )
             .as_bytes(),
@@ -351,7 +365,7 @@ fn print_pdf_pages(
                 Some(o) if img.icc.is_some() => format!("[/ICCBased {o} 0 R]"),
                 _ => device.to_string(),
             };
-            obj(&mut out, &image_object(img.width, img.height, &cs, &img.data));
+            obj(&mut out, &hr_ink::picture_object((img.width, img.height), &cs, (&img.data, img.channels), press.quality, None));
         }
         for p in &page.plates {
             // A tint transform from the colorant's density to its alternate: 0 → paper, 1 → `cmyk`
@@ -372,11 +386,11 @@ fn print_pdf_pages(
                 _ => "/DeviceRGB",
             };
             let cs = icc_obj.map_or(device.to_string(), |o| format!("[/ICCBased {o} 0 R]"));
-            obj(&mut out, &hr_pages::patch_object(p, &cs, *mask));
+            obj(&mut out, &hr_pages::patch_object(p, &cs, *mask, press.quality));
             obj(&mut out, &hr_pages::mask_object(p));
         }
     }
-    obj(&mut out, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    obj(&mut out, if standard.is_some() { b"null" } else { b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>" });
     if let Some((icc, channels)) = icc {
         let device = match channels {
             1 => "/DeviceGray",
@@ -418,12 +432,16 @@ fn print_pdf_pages(
             .join(" ");
         obj(&mut out, format!("<< /Nums [{nums}] >>").as_bytes());
     }
+    for body in standard.iter().flat_map(|s| &s.objects) {
+        obj(&mut out, body);
+    }
+    let more = standard.as_ref().map(|s| s.trailer.as_str()).unwrap_or_default();
     let xref = out.len();
     out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len() + 1).as_bytes());
     for o in &offsets {
         out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
     }
-    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", offsets.len() + 1).as_bytes());
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R{more} >>\nstartxref\n{xref}\n%%EOF\n", offsets.len() + 1).as_bytes());
     Ok(out)
 }
 
@@ -701,6 +719,7 @@ pub fn export_with(
     ctl: &photocraft_raster::Interrupt,
 ) -> std::result::Result<ExportResult, IoError> {
     // fork(guides-fields-text): a page that isn't simply the canvas is laid out as an artboard.
+    hr_standard::check(&page)?;
     if (page != hr_output::PdfPage::default() || hr_output::canvas(doc).is_ok_and(|s| s.large()))
         && let Some(boarded) = hr_output::boarded(doc)
     {
@@ -732,7 +751,10 @@ pub fn export_with(
     let n = fmt.channels().max(1);
     let paper = if doc.mode == ColorMode::Cmyk { 0.0 } else { 1.0 };
     let to8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    let icc = doc.icc_profile.as_ref().map(|p| p.to_vec());
+    // fork(guides-fields-text): the file's own colours.
+    let ink = hr_ink::Ink::new(doc, &page)?;
+    let flat = page.standard == Some(hr_standard::Standard::X1a);
+    let icc = ink.icc.clone();
     let plate_count = if spot_plates { plate_channels(doc).count() } else { 0 };
     // Straight alpha, composited here over paper: white in RGB/Gray (1 = full light), zero ink
     // in CMYK (0 = paper).
@@ -746,7 +768,7 @@ pub fn export_with(
                 }
             }
         });
-        PrintImage { width: rect.width(), height: rect.height(), channels: device, data, icc: icc.clone() }
+        PrintImage { width: rect.width(), height: rect.height(), channels: ink.channels(device), data: ink.bytes(data, device), icc: icc.clone() }
     };
     let page_of = |image: Option<PrintImage>, sheet: &hr_output::Sheet, page_label: Option<String>| -> std::result::Result<PrintPage, IoError> {
         let plates = if spot_plates { plates_of(doc, sheet, ctl)? } else { Vec::new() };
@@ -773,14 +795,18 @@ pub fn export_with(
         // Every page's encoded pixels are kept until the PDF is assembled; bound that peak.
         // fork(guides-fields-text): 6 GB, for prints of many metres; memory is checked before a save.
         const MAX_PDF_EXPORT_BYTES: u64 = if cfg!(target_pointer_width = "64") { 6 << 30 } else { 1 << 30 };
+        let whole = (page.boards == hr_output::Boards::Whole).then(|| hr_output::whole(doc, &page)).transpose()?;
         let sheets = artboards
             .iter()
             .filter(|(_, _, a)| a.rect.width() > 0 && a.rect.height() > 0)
-            .map(|(id, name, a)| Ok((*id, hr_output::sheet(doc, *id, name, a.rect, page)?)))
+            .map(|(id, name, a)| Ok((*id, match &whole {
+                Some(w) => w.part(a.rect),
+                None => hr_output::sheet(doc, *id, name, a.rect, &page)?,
+            })))
             .collect::<std::result::Result<std::collections::HashMap<_, _>, IoError>>()?;
         let page_pixels: u64 = sheets.values().fold(0u64, |px, s| px.saturating_add(u64::from(s.out.0).saturating_mul(u64::from(s.out.1))));
         // A page keeps `device` bytes a pixel for its composite and one a pixel for each plate.
-        let retained = page_pixels.saturating_mul((device.unwrap_or(0) + plate_count) as u64);
+        let retained = page_pixels.saturating_mul((ink.channels(device.unwrap_or(0)) + plate_count) as u64);
         // One page renders at a time: its composite in the document's own sample format, read back
         // a few rows at a time. The whole-document canvas is never held.
         let largest = sheets.values().map(|s| rect_pixels(s.image)).max().unwrap_or(0);
@@ -800,7 +826,7 @@ pub fn export_with(
         let mut one = doc.clone();
         // fork(smart-objects-io): vectors and text stay sharp on artboard pages ([`hr_pages`]).
         let mut letters = std::collections::BTreeSet::new();
-        let boards: Vec<_> = artboards
+        let mut boards: Vec<_> = artboards
             .iter()
             // A hidden artboard still gets its page, drawn from its own content rather than left
             // blank by the group's visibility.
@@ -810,18 +836,41 @@ pub fn export_with(
         let mut pages = Vec::with_capacity(boards.len());
         let mut vectors = Vec::with_capacity(boards.len());
         let mut pictures = Vec::new();
+        // fork(guides-fields-text): the one page every board is on.
+        let (mut spread, mut spread_ops) = (hr_pages::Extras::default(), String::new());
+        if flat {
+            boards.iter_mut().for_each(|(p, ..)| p.flatten(doc, &ink, &font));
+        }
         for (parts, name, rect, sheet) in &boards {
-            warnings.extend(sheet.warnings.iter().cloned()); // fork(guides-fields-text)
+            // fork(guides-fields-text)
+            if whole.is_none() {
+                warnings.extend(sheet.warnings.iter().cloned());
+            }
             let Some(device) = device else {
+                if whole.is_some() {
+                    continue;
+                }
                 pages.push(page_of(None, sheet, Some(name.clone()))?);
                 vectors.push(String::new());
                 continue;
             };
-            let drawn = hr_pages::page(doc, &mut one, parts, (*rect, sheet), &font, ctl)?;
+            let mut own = hr_pages::Extras::default();
+            let drawn = hr_pages::page(doc, &mut one, parts, (*rect, sheet), (&font, &ink, flat), if whole.is_some() { &mut spread } else { &mut own }, ctl)?;
+            pictures.extend(hr_pages::pixelated(parts));
+            if whole.is_some() {
+                let picture = drawn.under.map(|(s, area)| (image_of(&s, area, device), area));
+                spread_ops.push_str(&hr_pages::on_spread(sheet, *rect, picture, &drawn.ops, &mut spread));
+                continue;
+            }
             pages.push(page_of(drawn.under.map(|(s, area)| image_of(&s, area, device)), sheet, Some(name.clone()))?);
             vectors.push(if drawn.ops.is_empty() { String::new() } else { sheet.placed(&drawn.ops) });
-            extras.push(drawn.extras);
-            pictures.extend(hr_pages::pixelated(parts));
+            extras.push(own);
+        }
+        if let Some(w) = &whole {
+            warnings.extend(w.warnings.iter().cloned());
+            pages.push(page_of(None, w, None)?);
+            vectors.push(if spread_ops.is_empty() { String::new() } else { w.placed(&spread_ops) });
+            extras.push(spread);
         }
         if pages.is_empty() {
             return Err(IoError::Unsupported("PDF: the document's artboards have no area".into()));
@@ -872,11 +921,18 @@ pub fn export_with(
     } else if doc.channels.iter().any(|ch| ch.spot.is_some()) {
         warnings.push("spot channels were not written: spot plates were left out".into());
     }
-    let xmp = if plates.is_empty() { doc_xmp.map(str::to_owned) } else { Some(plates_xmp(doc_xmp, plates)) };
+    // fork(guides-fields-text): PDF/X describes itself.
+    let stamp = page.standard.zip(page.profile.as_ref()).map(|(s, p)| hr_standard::Stamp::new(s, p, &doc.name));
+    let own_xmp = stamp.as_ref().map(hr_standard::Stamp::xmp);
+    let doc_xmp = own_xmp.as_ref().map_or(doc_xmp, |x| x.as_deref());
+    let press = hr_standard::Press { quality: page.jpeg, standard: stamp };
+    let xmp = if flat {
+        None // Newer than the PDF 1.3 of PDF/X-1a.
+    } else if plates.is_empty() { doc_xmp.map(str::to_owned) } else { Some(plates_xmp(doc_xmp, plates)) };
     if !doc.metadata.text.is_empty() {
         warnings.push("free-form text metadata is not supported by PDF; it will be dropped".into());
     }
-    Ok(ExportResult { bytes: print_pdf_pages(&pages, &vectors, &selection_font, (&extras, icc.as_ref().zip(device)), xmp.as_deref(), ctl)?, warnings })
+    Ok(ExportResult { bytes: print_pdf_pages(&pages, &vectors, &selection_font, (&extras, icc.as_ref().zip(device.map(|d| ink.channels(d)))), (xmp.as_deref(), &press), ctl)?, warnings })
 }
 
 #[cfg(test)]
@@ -908,5 +964,5 @@ pub(crate) fn hr_vector_page(
         hr_large: false,
     };
     let vectors = format!("q {scale} 0 0 -{scale} 0 {ph} cm\n{ops}Q\n");
-    print_pdf_pages(&[page], &[vectors], &selection::SelectionFont::default(), (&[], None), None, ctl)
+    print_pdf_pages(&[page], &[vectors], &selection::SelectionFont::default(), (&[], None), (None, &hr_standard::Press::default()), ctl)
 }

@@ -13,7 +13,11 @@ fn actual_text_hex(text: &str) -> String {
     hex
 }
 
-fn write_fill_color(out: &mut String, color: &photocraft_color::Color, mode: ColorMode, channels: usize) -> Option<()> {
+fn write_fill_color(out: &mut String, color: &photocraft_color::Color, (mode, ink): (ColorMode, &super::hr_ink::Ink), channels: usize) -> Option<()> {
+    if ink.converts() {
+        out.push_str(&ink.color_ops(color, false)?);
+        return Some(());
+    }
     for value in color.c.iter().take(channels) {
         if !value.is_finite() || !(0.0..=1.0).contains(value) {
             return None;
@@ -140,8 +144,13 @@ fn layout_checks(layer: &TextLayer, mode: ColorMode, layout: &photocraft_text::T
 }
 
 pub(super) fn ops(prepared: &PreparedText<'_>, mode: ColorMode, selection_font: &super::selection::SelectionFont) -> Option<String> {
-    let channels = channels(mode)?;
-    layout_ops(prepared.layer, mode, channels, &prepared.layout, selection_font)
+    ops_in(prepared, &super::hr_ink::Ink::same(mode), selection_font)
+}
+
+/// fork(guides-fields-text): [`ops`] in the file's colours.
+pub(super) fn ops_in(prepared: &PreparedText<'_>, ink: &super::hr_ink::Ink, selection_font: &super::selection::SelectionFont) -> Option<String> {
+    let mode = ink.mode();
+    layout_ops(prepared.layer, mode, (channels(mode)?, ink), &prepared.layout, selection_font)
 }
 
 /// Write one glyph outline as PDF path operators, refusing any coordinate or derived Bézier
@@ -197,7 +206,7 @@ fn write_path_elements(out: &mut String, elements: &[photocraft_text::render::Pa
 fn layout_ops(
     layer: &TextLayer,
     mode: ColorMode,
-    channels: usize,
+    (channels, ink): (usize, &super::hr_ink::Ink),
     layout: &photocraft_text::TextLayout,
     selection_font: &super::selection::SelectionFont,
 ) -> Option<String> {
@@ -215,7 +224,7 @@ fn layout_ops(
         let style = layout.styles.get(glyph.style as usize)?;
         let color = style.color.in_mode(mode);
         if current_color.as_ref() != Some(&color) {
-            write_fill_color(&mut out, &color, mode, channels)?;
+            write_fill_color(&mut out, &color, (mode, ink), channels)?;
             current_color = Some(color);
         }
         write_path_elements(&mut out, &glyph.elements)?;
@@ -226,7 +235,7 @@ fn layout_ops(
         let style = layout.styles.get(d.style as usize)?;
         let color = style.color.in_mode(mode);
         if current_color.as_ref() != Some(&color) {
-            write_fill_color(&mut out, &color, mode, channels)?;
+            write_fill_color(&mut out, &color, (mode, ink), channels)?;
             current_color = Some(color);
         }
         let p0 = layer.transform.apply(photocraft_geom::Point::new(f64::from(d.x0), f64::from(d.y0)));
@@ -341,7 +350,7 @@ mod tests {
                 face.font.index = 0;
             }
             let font = super::super::selection::SelectionFont::new(std::iter::once(layer.text.as_str()));
-            assert!(layout_ops(&layer, ColorMode::Rgb, 3, &layout, &font).is_none(), "restricted text must remain raster");
+            assert!(layout_ops(&layer, ColorMode::Rgb, (3, &super::super::hr_ink::Ink::same(ColorMode::Rgb)), &layout, &font).is_none(), "restricted text must remain raster");
         }
         assert!(!outlines_permitted(&[], 0));
     }
@@ -457,7 +466,7 @@ mod tests {
         let origin = layer.transform.apply(photocraft_geom::Point::new(f64::from(cluster.x), f64::from(line.baseline)));
         assert!(origin.x.is_finite() && origin.y.is_finite(), "the fixture's origin stays finite");
         let font = super::super::selection::SelectionFont::new(std::iter::once(layer.text.as_str()));
-        assert!(layout_ops(&layer, ColorMode::Rgb, 3, &layout, &font).is_none(), "overflowing Tm coefficients must not be emitted");
+        assert!(layout_ops(&layer, ColorMode::Rgb, (3, &super::super::hr_ink::Ink::same(ColorMode::Rgb)), &layout, &font).is_none(), "overflowing Tm coefficients must not be emitted");
         assert!(text_ops(&layer, ColorMode::Rgb, 72.0).is_none());
     }
 }

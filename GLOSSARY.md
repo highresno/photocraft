@@ -177,7 +177,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Color Picker (popover) | `color_picker_ui::hr_popover` | `dialogs/color_picker_ui/hr_popover.rs` | |
 | Color panel | `hr_live::color_panel` (upstream `color_panel_ui` unused) | `dialogs/color_picker_ui/hr_live.rs` | Shows the Color Picker's face, live. |
 | Bleed Guide | `view.newBleedGuide`, `hr_bleed_guide` | `dialogs/hr_bleed_guide.rs`, engine `edit_cmds.rs` `new_bleed_guides` | Marks the trim; a PDF gets TrimBox and BleedBox from it (`doc::hr_bleed`) |
-| PDF Options | `PdfPage`, `Sheet`, `pdfScale`, `pdfPpi`, `pdfBleed` | `dialogs/hr_pdf_options_ui.rs`, io `pdf/hr_output.rs` | Scale, PPI and Include Bleed of a saved PDF |
+| PDF Options | `PdfPage`, `Sheet`, `Ink`, `Standard`, `Boards`, `file_cmds::PDF_PAGE_KEYS` | `dialogs/hr_pdf_options_ui.rs`, `hr_pdf_form.rs`, io `pdf/hr_output.rs`, `hr_ink.rs`, `hr_standard.rs` | the window for every saved PDF; presets Print (PDF/X-4), Print (PDF/X-1a), Proof, Custom and saved ones |
 | Guide colour boxes | `color_swatch_row`, `GUIDE_COLORS` | `dialogs/new_guide_ui.rs` | the Color dropdown (until 2026-12-05) |
 | Math in number fields | `numeric_expression` (`completed`, `strict`), `widgets::parse_num` | `widgets/numeric_expression.rs` | |
 | Point Text / Paragraph Text | `type.convertToPointText`, `type.convertToParagraphText` | `canvas/canvas_tool_menu.rs` (`type_layer_menu!`) | Illustrator: Point Type / Area Type |

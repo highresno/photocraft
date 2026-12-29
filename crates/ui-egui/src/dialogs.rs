@@ -1473,6 +1473,7 @@ pub(crate) mod hr_menu_prompt; // fork(menus-prompts): UPSTREAM.md › Save prom
 pub mod hr_palette; // fork(search-names): UPSTREAM.md › Command search with favorites
 pub mod hr_smart_fx_prompt; // fork(smart-objects-io): UPSTREAM.md › Effects on Convert to Smart Object
 pub mod hr_swatch_pick; // fork(colour): UPSTREAM.md › Swatch Picker tool
+pub(crate) mod hr_pdf_form; // fork(guides-fields-text)
 pub mod hr_pdf_options_ui; // fork(guides-fields-text)
 pub mod jpeg_options_ui;
 #[cfg(test)]

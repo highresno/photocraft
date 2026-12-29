@@ -16,7 +16,8 @@ use photocraft_doc::comps::ArtboardBackground;
 use photocraft_doc::{Document, Fill, FillRule, Layer, LayerContent, LayerId, LineCap, LineJoin, PathOp, ShapeLayer, ShapeStroke, StrokeAlign};
 use photocraft_geom::Rect;
 
-use super::{deflate, selection, text};
+use super::hr_ink::Ink;
+use super::{selection, text};
 use crate::IoError;
 
 /// A picture with transparency on a page (`/Pa<n>`): 8-bit samples and alpha.
@@ -25,6 +26,7 @@ pub(super) struct Patch {
     pub height: u32,
     pub channels: usize,
     pub data: Vec<u8>,
+    /// Empty: nothing shows through.
     pub alpha: Vec<u8>,
 }
 
@@ -39,6 +41,11 @@ pub(super) struct Extras {
 }
 
 impl Extras {
+    /// Whether anything on the page is see-through.
+    pub fn transparent(&self) -> bool {
+        !self.states.is_empty() || self.patches.iter().any(|p| !p.alpha.is_empty())
+    }
+
     /// The page's extra `/ExtGState` entries.
     pub fn states(&self) -> String {
         self.states.iter().fold(String::new(), |mut s, a| {
@@ -95,6 +102,20 @@ pub(super) struct Parts<'a> {
 }
 
 impl Parts<'_> {
+    /// Joins everything up to the topmost see-through thing into the opaque picture under the page,
+    /// for a file that may hold nothing see-through.
+    pub fn flatten(&mut self, doc: &Document, ink: &Ink, font: &selection::SelectionFont) {
+        let solid = |u: &Unit<'_>| match &u.draw {
+            Draw::Shape(l, sh) => {
+                let mut extras = Extras::default();
+                shape_ops(doc, l, sh, ink, &mut extras).is_some() && !extras.transparent()
+            }
+            Draw::Text(l, t) => alpha(l) >= 1.0 && text::ops_in(t, ink, font).is_some(),
+            Draw::Pixels => false,
+        };
+        self.under = self.units.iter().rposition(|u| !solid(u)).map_or(0, |i| i + 1).max(self.under);
+    }
+
     pub fn texts(&self) -> impl Iterator<Item = &str> {
         self.units.iter().skip(self.under).filter_map(|u| match &u.draw {
             Draw::Text(_, t) => Some(t.text()),
@@ -199,24 +220,6 @@ fn channels(mode: ColorMode) -> Option<usize> {
     }
 }
 
-/// `c` in the page's colours, followed by the operator that sets it (fill, or stroke).
-fn color_ops(c: &Color, mode: ColorMode, stroke: bool) -> Option<String> {
-    let c = c.in_mode(mode);
-    let mut out = String::new();
-    for v in c.c.iter().take(channels(mode)?) {
-        let _ = write!(out, "{} ", if v.is_finite() { v.clamp(0.0, 1.0) } else { return None });
-    }
-    out.push_str(match (mode, stroke) {
-        (ColorMode::Rgb, false) => "rg\n",
-        (ColorMode::Rgb, true) => "RG\n",
-        (ColorMode::Grayscale, false) => "g\n",
-        (ColorMode::Grayscale, true) => "G\n",
-        (_, false) => "k\n",
-        (_, true) => "K\n",
-    });
-    Some(out)
-}
-
 /// The one opacity of a gradient's stops, when they share it.
 fn even_alpha(g: &crate::hr_vector_export::GradientLine) -> Option<f32> {
     let a = g.stops.first()?.2;
@@ -277,7 +280,7 @@ fn stroke_style(st: &ShapeStroke, width: f32) -> String {
 }
 
 /// A PDF shading dictionary for `g` (its opacity left out).
-fn shading(g: &crate::hr_vector_export::GradientLine) -> String {
+fn shading(g: &crate::hr_vector_export::GradientLine, ink: &Ink) -> String {
     let mut stops: Vec<(f32, [f32; 3])> = g.stops.iter().map(|s| (s.0.clamp(0.0, 1.0), s.1)).collect();
     if let Some(first) = stops.first().copied() {
         stops.insert(0, (0.0, first.1));
@@ -286,22 +289,22 @@ fn shading(g: &crate::hr_vector_export::GradientLine) -> String {
         stops.push((1.0, last.1));
     }
     stops.dedup_by(|b, a| a.0 == b.0 && a.1 == b.1);
-    let rgb = |c: [f32; 3]| c.map(|v| v.clamp(0.0, 1.0).to_string()).join(" ");
+    let (space, stops) = ink.gradient(stops);
     let steps: Vec<_> = stops.windows(2).filter_map(|w| Some((w.first()?, w.get(1)?))).filter(|(a, b)| b.0 > a.0).collect();
-    let functions: Vec<String> = steps.iter().map(|(a, b)| format!("<< /FunctionType 2 /Domain [0 1] /C0 [{}] /C1 [{}] /N 1 >>", rgb(a.1), rgb(b.1))).collect();
+    let functions: Vec<String> = steps.iter().map(|(a, b)| format!("<< /FunctionType 2 /Domain [0 1] /C0 [{}] /C1 [{}] /N 1 >>", a.1, b.1)).collect();
     let bounds: Vec<String> = steps.iter().skip(1).map(|(a, _)| a.0.to_string()).collect();
     let encode = vec!["0 1"; steps.len()].join(" ");
     let ((x0, y0), (x1, y1)) = (g.start, g.end);
     let (kind, coords) = if g.radial { (3, format!("{x0} {y0} 0 {x0} {y0} {}", (x1 - x0).hypot(y1 - y0))) } else { (2, format!("{x0} {y0} {x1} {y1}")) };
     format!(
-        "<< /ShadingType {kind} /ColorSpace /DeviceRGB /Coords [{coords}] /Extend [true true] /Function << /FunctionType 3 /Domain [0 1] /Functions [{}] /Bounds [{}] /Encode [{encode}] >> >>",
+        "<< /ShadingType {kind} /ColorSpace {space} /Coords [{coords}] /Extend [true true] /Function << /FunctionType 3 /Domain [0 1] /Functions [{}] /Bounds [{}] /Encode [{encode}] >> >>",
         functions.join(" "),
         bounds.join(" ")
     )
 }
 
 /// The operators that draw shape layer `l` in document pixels.
-fn shape_ops(doc: &Document, l: &Layer, sh: &ShapeLayer, extras: &mut Extras) -> Option<String> {
+fn shape_ops(doc: &Document, l: &Layer, sh: &ShapeLayer, ink: &Ink, extras: &mut Extras) -> Option<String> {
     let path = path_ops(sh);
     if path.is_empty() {
         return Some(String::new());
@@ -311,20 +314,20 @@ fn shape_ops(doc: &Document, l: &Layer, sh: &ShapeLayer, extras: &mut Extras) ->
     let mut out = String::new();
     match &sh.fill {
         Some(Fill::Solid(c)) => {
-            let _ = write!(out, "q\n{}{}{path}{}\nQ\n", extras.opacity(c.alpha * opacity), color_ops(c, doc.mode, false)?, if even { "f*" } else { "f" });
+            let _ = write!(out, "q\n{}{}{path}{}\nQ\n", extras.opacity(c.alpha * opacity), ink.color_ops(c, false)?, if even { "f*" } else { "f" });
         }
         Some(f @ Fill::Gradient { .. }) => {
             let g = crate::hr_vector_export::gradient_line(f, crate::hr_vector_export::gradient_frame(doc, f, sh))?;
             let a = extras.opacity(even_alpha(&g)? * opacity);
             let _ = write!(out, "q\n{a}{path}{} n\n/Sh{} sh\nQ\n", if even { "W*" } else { "W" }, extras.shadings.len());
-            extras.shadings.push(shading(&g));
+            extras.shadings.push(shading(&g, ink));
         }
         _ => {}
     }
     if let Some(st) = sh.stroke.as_ref().filter(|s| s.width > 0.0)
         && let Fill::Solid(c) = &st.paint
     {
-        let _ = write!(out, "q\n{}{}", extras.opacity(c.alpha * st.opacity * opacity), color_ops(c, doc.mode, true)?);
+        let _ = write!(out, "q\n{}{}", extras.opacity(c.alpha * st.opacity * opacity), ink.color_ops(c, true)?);
         match st.align {
             StrokeAlign::Center => out.push_str(&stroke_style(st, st.width)),
             StrokeAlign::Inside => {
@@ -367,16 +370,17 @@ pub(super) struct Drawn {
     /// The picture and the area of it that is the page's.
     pub under: Option<(photocraft_raster::Surface, Rect)>,
     pub ops: String,
-    pub extras: Extras,
 }
 
 /// Draws `p` (board rect `rect`, laid out as `sheet`); `one` is a shell document reused for every page.
+/// With `flat` ([`Parts::flatten`] went first) nothing is see-through.
 pub(super) fn page(
     doc: &Document,
     one: &mut Document,
     p: &Parts<'_>,
     (rect, sheet): (Rect, &super::hr_output::Sheet),
-    font: &selection::SelectionFont,
+    (font, ink, flat): (&selection::SelectionFont, &Ink, bool),
+    extras: &mut Extras,
     ctl: &photocraft_raster::Interrupt,
 ) -> Result<Drawn, IoError> {
     let all: HashSet<LayerId> = p.units.iter().flat_map(|u| u.ids.iter().copied()).collect();
@@ -388,14 +392,13 @@ pub(super) fn page(
         one.layers = vec![only(p.board, &all, &keep, background)];
         sheet.fitted(photocraft_compose::composite_to_surface(one, sheet.image, fmt, None), ctl)
     };
-    let mut extras = Extras::default();
     let background = match &p.board.content {
         LayerContent::Group(g) => g.artboard.as_ref().and_then(|a| a.background.rgba()),
         _ => None,
     };
     let mut ops = String::new();
     // The background is a plain rectangle when nothing blends with it.
-    let paint = background.map(|[r, g, b, a]| Color::rgba(r, g, b, a)).and_then(|c| Some((c.alpha, color_ops(&c, doc.mode, false)?)));
+    let paint = background.map(|[r, g, b, a]| Color::rgba(r, g, b, a)).and_then(|c| Some((c.alpha, ink.color_ops(&c, false)?))).filter(|(a, _)| !flat || *a >= 1.0);
     let under = if p.under > 0 || (background.is_some() && paint.is_none()) {
         Some(render(p.units.get(..p.under).unwrap_or_default(), true)?)
     } else {
@@ -410,8 +413,8 @@ pub(super) fn page(
     while let Some(u) = rest.get(i) {
         // What can't be written after all (a character no selection font takes) becomes pixels.
         let drawn = match &u.draw {
-            Draw::Shape(l, sh) => shape_ops(doc, l, sh, &mut extras),
-            Draw::Text(l, t) => text::ops(t, doc.mode, font).map(|o| format!("q\n{}{o}Q\n", extras.opacity(alpha(l)))),
+            Draw::Shape(l, sh) => shape_ops(doc, l, sh, ink, extras),
+            Draw::Text(l, t) => text::ops_in(t, ink, font).map(|o| format!("q\n{}{o}Q\n", extras.opacity(alpha(l)))),
             Draw::Pixels => None,
         };
         if let Some(o) = drawn {
@@ -435,10 +438,12 @@ pub(super) fn page(
                 patch.alpha.push(to8(px.last().copied().unwrap_or(1.0)));
             }
         });
+        patch.data = ink.bytes(patch.data, n);
+        patch.channels = ink.channels(n);
         let _ = write!(ops, "q {} /Pa{} Do Q\n", sheet.picture(r, area), extras.patches.len());
         extras.patches.push(patch);
     }
-    Ok(Drawn { under, ops, extras })
+    Ok(Drawn { under, ops })
 }
 
 /// Vector and type layers of `p` that are pixels in the file, by name.
@@ -468,20 +473,27 @@ pub(super) fn pixelated(p: &Parts<'_>) -> Vec<String> {
 
 /// The transparency (`/SMask`) object of `p`.
 pub(super) fn mask_object(p: &Patch) -> Vec<u8> {
+    if p.alpha.is_empty() {
+        return b"null".to_vec();
+    }
     super::image_object(p.width, p.height, "/DeviceGray", &p.alpha)
 }
 
 /// The picture object of `p`, its transparency in object `mask`.
-pub(super) fn patch_object(p: &Patch, colour_space: &str, mask: usize) -> Vec<u8> {
-    let z = deflate(&p.data);
-    let mut body = format!(
-        "<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace {colour_space} /BitsPerComponent 8 /SMask {mask} 0 R /Filter /FlateDecode /Length {} >>\nstream\n",
-        p.width,
-        p.height,
-        z.len()
-    )
-    .into_bytes();
-    body.extend_from_slice(&z);
-    body.extend_from_slice(b"\nendstream");
-    body
+pub(super) fn patch_object(p: &Patch, colour_space: &str, mask: usize, quality: Option<u8>) -> Vec<u8> {
+    let transparency = (!p.alpha.is_empty()).then_some((mask, p.alpha.as_slice()));
+    super::hr_ink::picture_object((p.width, p.height), colour_space, (&p.data, p.channels), quality, transparency)
+}
+
+/// Puts what was drawn for board `rect` of a page with several into `extras`, and gives the
+/// operators for it, cut at the board's edges. `picture` is the board's opaque picture.
+pub(super) fn on_spread(sheet: &super::hr_output::Sheet, rect: Rect, picture: Option<(super::PrintImage, Rect)>, ops: &str, extras: &mut Extras) -> String {
+    let mut out = format!("q {} {} {} {} re W n\n", rect.x0, rect.y0, rect.width(), rect.height());
+    if let Some((im, area)) = picture {
+        let _ = write!(out, "q {} /Pa{} Do Q\n", sheet.picture(area, area), extras.patches.len());
+        extras.patches.push(Patch { width: im.width, height: im.height, channels: im.channels, data: im.data, alpha: Vec::new() });
+    }
+    out.push_str(ops);
+    out.push_str("Q\n");
+    out
 }

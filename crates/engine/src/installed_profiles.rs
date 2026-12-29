@@ -47,6 +47,12 @@ pub fn profile_dirs() -> Vec<PathBuf> {
     if cfg!(windows) {
         let root = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
         v.push(root.join(r"System32\spool\drivers\color"));
+        // fork(guides-fields-text): the press profiles Adobe's apps bring.
+        for common in ["CommonProgramFiles", "CommonProgramFiles(x86)"] {
+            if let Some(dir) = std::env::var_os(common) {
+                v.push(PathBuf::from(dir).join(r"Adobe\Color\Profiles"));
+            }
+        }
     } else if cfg!(target_os = "macos") {
         v.push(PathBuf::from("/System/Library/ColorSync/Profiles"));
         v.push(PathBuf::from("/Library/ColorSync/Profiles"));

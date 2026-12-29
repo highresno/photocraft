@@ -484,8 +484,9 @@ pub(super) fn front(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, para
         }
         "file.export.artboardsToPdf" => {
             let (_, _, name) = doc?;
+            // fork(guides-fields-text): the same window every PDF gets (UPSTREAM.md › PDF Options).
             let stem = name.rsplit_once('.').map_or(name.as_str(), |(a, _)| a).to_string();
-            dialog(app, json!({"path": format!("{dir}/{stem}.pdf"), "quality": 10}), json!({}))
+            Some(crate::hr_pdf_options_ui::export_artboards(app, &format!("{stem}.pdf")))
         }
         "file.export.dataSetsAsFiles" => {
             #[cfg(target_arch = "wasm32")]

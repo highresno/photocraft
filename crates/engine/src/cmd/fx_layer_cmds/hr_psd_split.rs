@@ -237,7 +237,7 @@ mod tests {
 
     /// The document a PSD of `doc` shows outside Imagine: Imagine's own layers in it are ignored.
     fn elsewhere(doc: &Document) -> (Document, Vec<String>) {
-        let (out, mut notes) = crate::file_cmds::for_file(doc, "a.psd");
+        let (out, mut notes) = crate::file_cmds::for_file(doc, "a.psd", None);
         let r = photocraft_io::export(&out, "a.psd", &Default::default()).unwrap();
         notes.extend(r.warnings.into_iter().filter(|w| w.contains("saved as pixels")));
         let mut bytes = r.bytes;
@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(top.effects.items.len(), 1, "and the shadow on it");
         assert!(difference(&doc, &there) < 0.01);
         // Imagine gets its own layer back.
-        let (out, _) = crate::file_cmds::for_file(&doc, "a.psd");
+        let (out, _) = crate::file_cmds::for_file(&doc, "a.psd", None);
         let bytes = photocraft_io::export(&out, "a.psd", &Default::default()).unwrap().bytes;
         let back = photocraft_io::import("a.psd", &bytes).unwrap().document;
         assert_eq!(back.layers.last().unwrap().filter_stack().unwrap().smart_filters.len(), 2);
@@ -383,7 +383,7 @@ mod tests {
             let (there, _) = elsewhere(&doc);
             assert!(difference(&doc, &there) < 0.01, "{cmd}");
             // And in Imagine: layers hidden under a see-through picture show again.
-            let (out, _) = crate::file_cmds::for_file(&doc, "a.psd");
+            let (out, _) = crate::file_cmds::for_file(&doc, "a.psd", None);
             let bytes = photocraft_io::export(&out, "a.psd", &Default::default()).unwrap().bytes;
             let back = photocraft_io::import("a.psd", &bytes).unwrap().document;
             let seen = |d: &Document| d.layers.iter().map(|l| l.visible).collect::<Vec<_>>();

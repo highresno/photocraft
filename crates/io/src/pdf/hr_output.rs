@@ -1,5 +1,5 @@
-//! fork(guides-fields-text): the scale, PPI and bleed picked when saving a PDF (UPSTREAM.md › PDF
-//! Options).
+//! fork(guides-fields-text): what is picked when saving a PDF (UPSTREAM.md › PDF Options): the page's
+//! scale, PPI and bleed, its colours ([`super::hr_ink`]) and the kind of file ([`super::hr_standard`]).
 //!
 //! The document is never resized: the page's own matrix makes it smaller, so vectors and text stay
 //! what they are, and only pictures are resampled, to the PPI the written file is to have.
@@ -9,6 +9,8 @@ use photocraft_doc::{Document, Layer, LayerContent, LayerId};
 use photocraft_geom::Rect;
 use photocraft_raster::{Interrupt, Surface};
 
+use super::hr_ink::PdfProfile;
+use super::hr_standard::Standard;
 use crate::IoError;
 
 /// The longest page side in user units; a longer page counts in bigger units (PDF 1.6).
@@ -16,8 +18,36 @@ const MAX_SIDE: f64 = 14_400.0;
 /// The most a picture on a page may measure a side.
 const MAX_PIXELS: f64 = 300_000.0;
 
-/// How a PDF page is written.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Which artboards a PDF shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Boards {
+    /// The one being worked on (the engine cuts the others off first).
+    #[default]
+    Active,
+    /// Every artboard, a page each.
+    All,
+    /// Every artboard on one page, as they lie on the canvas.
+    Whole,
+}
+
+impl Boards {
+    pub const ALL: [Boards; 3] = [Boards::Active, Boards::All, Boards::Whole];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Boards::Active => "active",
+            Boards::All => "all",
+            Boards::Whole => "whole",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|b| b.id() == s)
+    }
+}
+
+/// How a PDF is written.
+#[derive(Clone, Debug, PartialEq)]
 pub struct PdfPage {
     /// The page is 1:`scale` of the document.
     pub scale: f64,
@@ -25,17 +55,27 @@ pub struct PdfPage {
     pub ppi: Option<f64>,
     /// Keep the bleed around the trim line; `false` cuts the page there. Nothing without bleed guides.
     pub bleed: bool,
+    /// The bleed in millimetres of the document, measured inwards from every edge; `None` is what
+    /// each artboard's bleed guides say.
+    pub bleed_mm: Option<f64>,
+    pub boards: Boards,
+    /// The colours to convert to; `None` keeps the document's.
+    pub profile: Option<PdfProfile>,
+    /// Pictures as JPEG at this quality (0–12); `None` is lossless.
+    pub jpeg: Option<u8>,
+    pub standard: Option<Standard>,
 }
 
 impl Default for PdfPage {
     fn default() -> Self {
-        Self { scale: 1.0, ppi: None, bleed: true }
+        Self { scale: 1.0, ppi: None, bleed: true, bleed_mm: None, boards: Boards::Active, profile: None, jpeg: None, standard: None }
     }
 }
 
 impl PdfPage {
     pub const SCALE: std::ops::RangeInclusive<f64> = 1.0..=1000.0;
     pub const PPI: std::ops::RangeInclusive<f64> = 1.0..=9999.0;
+    pub const BLEED_MM: std::ops::RangeInclusive<f64> = 0.0..=10_000.0;
 }
 
 /// One artboard laid out as a page.
@@ -55,28 +95,40 @@ pub struct Sheet {
     pub entries: String,
     /// What to tell the person about it.
     pub warnings: Vec<String>,
+    /// What is left of the page when it is cut at its trim line, in millimetres; `None` without one.
+    pub trim_mm: Option<(f64, f64)>,
     /// The page in millimetres.
     pub mm: (f64, f64),
     /// The page in pixels.
     pub pixels: (u32, u32),
 }
 
-/// Whether `board` has bleed that can be left out.
-pub fn has_bleed(doc: &Document, board: LayerId) -> bool {
-    matches!(trim(doc, board), Trim::At(_))
+/// The bleed `board`'s guides give, in millimetres of the document; 0 without.
+pub fn guide_bleed_mm(doc: &Document, board: LayerId, rect: Rect) -> f64 {
+    match trim(doc, board) {
+        Trim::At([x0, ..]) => (x0 - f64::from(rect.x0)).max(0.0) / f64::from(doc.resolution_dpi.max(1.0)) * 25.4,
+        _ => 0.0,
+    }
 }
 
 /// Lays `board` (named `name`, at `rect`) out as `page` asks.
-pub fn sheet(doc: &Document, board: LayerId, name: &str, rect: Rect, page: PdfPage) -> Result<Sheet, IoError> {
+pub fn sheet(doc: &Document, board: LayerId, name: &str, rect: Rect, page: &PdfPage) -> Result<Sheet, IoError> {
     lay_out(doc, trim(doc, board), name, rect, page)
+}
+
+/// Every artboard of `doc` on one page, as they lie on the canvas.
+pub fn whole(doc: &Document, page: &PdfPage) -> Result<Sheet, IoError> {
+    let rect = doc.artboards().iter().map(|b| b.2.rect).filter(|r| !r.is_empty()).reduce(|a, b| a.union(&b)).unwrap_or(doc.bounds());
+    // The bleed guides are each artboard's; the page's edges are only its own.
+    lay_out(doc, Trim::None, "", rect, page)
 }
 
 /// The whole canvas of `doc` as a page at its own size.
 pub(super) fn canvas(doc: &Document) -> Result<Sheet, IoError> {
-    lay_out(doc, Trim::None, "", doc.bounds(), PdfPage::default())
+    lay_out(doc, Trim::None, "", doc.bounds(), &PdfPage::default())
 }
 
-fn lay_out(doc: &Document, cut: Trim, name: &str, rect: Rect, page: PdfPage) -> Result<Sheet, IoError> {
+fn lay_out(doc: &Document, cut: Trim, name: &str, rect: Rect, page: &PdfPage) -> Result<Sheet, IoError> {
     let bad = |what: &str| Err(IoError::Unsupported(format!("PDF: {what}")));
     if !PdfPage::SCALE.contains(&page.scale) {
         return bad("the scale must be from 1:1 to 1:1000");
@@ -84,9 +136,22 @@ fn lay_out(doc: &Document, cut: Trim, name: &str, rect: Rect, page: PdfPage) -> 
     if page.ppi.is_some_and(|p| !PdfPage::PPI.contains(&p)) {
         return bad("the PPI must be from 1 to 9999");
     }
+    // The picture is moved to the page's corner, so that move must be a number too.
+    if rect.x0.checked_neg().is_none() || rect.y0.checked_neg().is_none() {
+        return Err(IoError::Unsupported(format!("PDF: the artboard is too far from the origin ({}, {})", rect.x0, rect.y0)));
+    }
     let dpi = f64::from(doc.resolution_dpi.max(1.0));
     let whole = [rect.x0, rect.y0, rect.x1, rect.y1].map(f64::from);
     let mut warnings = Vec::new();
+    let typed = page.bleed_mm.map(|mm| mm / 25.4 * dpi);
+    let cut = match (typed, cut) {
+        (Some(b), _) if !b.is_finite() || b < 0.0 || b * 2.0 >= f64::from(rect.width().min(rect.height())) => {
+            return bad("the bleed leaves nothing inside the trim line");
+        }
+        (Some(b), _) if b > 0.0 => Trim::At([whole[0] + b, whole[1] + b, whole[2] - b, whole[3] - b]),
+        (Some(_), _) => Trim::None,
+        (None, cut) => cut,
+    };
     let cut = match cut {
         Trim::At(t) => Some(t),
         Trim::None => None,
@@ -114,6 +179,9 @@ fn lay_out(doc: &Document, cut: Trim, name: &str, rect: Rect, page: PdfPage) -> 
     let k = pt / unit;
     let mut entries = String::new();
     if unit > 1.0 {
+        if page.standard.is_some() {
+            return bad("a PDF/X page can be at most 5080 mm long; choose a smaller scale");
+        }
         entries.push_str(&format!(" /UserUnit {unit}"));
         warnings.push("the page is longer than 5080 mm; some programs show it smaller than it is".into());
     }
@@ -121,6 +189,9 @@ fn lay_out(doc: &Document, cut: Trim, name: &str, rect: Rect, page: PdfPage) -> 
         // PDF counts up from the bottom-left corner.
         let [l, bottom, r, top] = [(a - x0) * k, (y1 - d) * k, (c - x0) * k, (y1 - b) * k];
         entries.push_str(&format!(" /TrimBox [{l:.3} {bottom:.3} {r:.3} {top:.3}] /BleedBox [0 0 {:.2} {:.2}]", w * k, h * k));
+    } else if page.standard.is_some() {
+        let (w, h) = (w * k, h * k);
+        entries.push_str(&format!(" /TrimBox [0 0 {w:.2} {h:.2}] /BleedBox [0 0 {w:.2} {h:.2}]"));
     }
     Ok(Sheet {
         region,
@@ -130,12 +201,21 @@ fn lay_out(doc: &Document, cut: Trim, name: &str, rect: Rect, page: PdfPage) -> 
         unit,
         entries,
         warnings,
+        trim_mm: cut.filter(|_| page.bleed).map(|[a, b, c, d]| ((c - a) * pt * 25.4 / 72.0, (d - b) * pt * 25.4 / 72.0)),
         mm: (w * pt * 25.4 / 72.0, h * pt * 25.4 / 72.0),
         pixels: (pixels(w) as u32, pixels(h) as u32),
     })
 }
 
 impl Sheet {
+    /// The part of this page that shows `rect`, laid out with the rest of it.
+    pub(super) fn part(&self, rect: Rect) -> Sheet {
+        let image = rect.intersect(&self.image);
+        let (sx, sy) = self.factors();
+        let out = ((f64::from(image.width()) * sx).round().max(1.0) as u32, (f64::from(image.height()) * sy).round().max(1.0) as u32);
+        Sheet { image, out, ..self.clone() }
+    }
+
     /// The page's size in its own units.
     pub fn paper(&self) -> (f64, f64) {
         let [x0, y0, x1, y1] = self.region;

@@ -11,8 +11,9 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   The last values come back next time, also after a restart. (UPSTREAM.md › New Bleed Guide)
   A PDF saved from the artboard then tells the printer where to cut (TrimBox) and how far the bleed
   goes (BleedBox). (UPSTREAM.md › Guides and bleed in PSD and PDF)
-- **PDF Options.** Save As and Save a Copy to a PDF ask for Scale, PPI (of the written file, whatever
-  the scale) and Include Bleed, and show the resulting size in mm and px. (UPSTREAM.md › PDF Options)
+- **PDF Options.** Save As, Save a Copy and Artboards to PDF ask for a Preset (PDF/X-4, PDF/X-1a,
+  Proof, saved ones), Artboards, Scale, PPI (of the written file, whatever the scale), Bleed, Standard,
+  Color Profile and Compression, and show the resulting size. (UPSTREAM.md › PDF Options)
 - **Guides in PSD.** Own colours and each guide's artboard are saved and read back.
 - **Guide colours as boxes.** New Guide, Edit Selected Guides, New Guide Layout and New Bleed
   Guide show Color as a row of boxes (the nine guide colours, then "+" for Custom… which opens
@@ -98,9 +99,13 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   writes it on the page, for Save As PDF and Artboards to PDF. Crop marks are left out on purpose.
 - **PDF Options.** `dialogs/hr_pdf_options_ui.rs` holds the save while its window is up (as JPEG
   Options does) and reads its size line from the same `io/src/pdf/hr_output.rs` `sheet` that writes
-  the page. A new page choice is a field of `PdfPage`, a param in engine
-  `file_cmds/hr_pdf_page.rs` and a row in the window. To remove it: drop those three files and the
-  `pdf_page` fields. Limits: 1:1 to 1:1000, 300000 px a side, about 6 GB of memory.
+  the page. `dialogs/hr_pdf_form.rs` has the choices and presets (kept in `prefs.dialogs` as
+  `hrPdfPresets` and `hrPdfOptions`, written like a recorded save step). A new choice is a field of
+  `PdfPage`, a key in engine `file_cmds/hr_pdf_page.rs`, a field of `Form` and a row in the window.
+  Colours go through `io/src/pdf/hr_ink.rs`; PDF/X's rules are in `hr_standard.rs`. Bleed outwards
+  would be a larger `region` in `hr_output::lay_out`. To remove it: drop those six files and the
+  `pdf_page` fields. Tests: `engine/tests/hr_pdf_print.rs` (`HR_PDF_OUT=<folder>` keeps the files for
+  other programs). Limits: 1:1 to 1:1000, 300000 px a side, about 6 GB of memory.
 - **Guides in PSD.** `io/src/hr_guide_boards.rs` (each board's list) and
   `io/src/guides_map.rs` `fresh_resources` (colours). Tests: `engine/tests/hr_bleed_export.rs`.
 - **Colour boxes.** One widget, `new_guide_ui::color_swatch_row` → `SwatchPick` (Preset / Custom),

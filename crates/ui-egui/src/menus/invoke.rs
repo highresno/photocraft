@@ -349,7 +349,7 @@ fn invoke_file_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, 
                 Some(path) => app.save_as_with(Some(path.to_string()), choices),
                 None => {
                     // fork(smart-objects-io): an old .pcraft is saved as .imagine (UPSTREAM.md › Imagine files (.imagine)).
-                    if let Some(r) = crate::hr_file_format::save_legacy(app, choices) {
+                    if let Some(r) = crate::hr_file_format::save_legacy(app, choices.clone()) {
                         return r.map(Some);
                     }
                     let own = app.session.active().and_then(|d| d.path.clone().map(|p| (photocraft_engine::file_cmds::holds_at(&d.doc, &p), p, d)));
@@ -358,13 +358,13 @@ fn invoke_file_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, 
                             // Another app changed the file since it was opened or saved: ask first (#6596).
                             let doc = d.doc.id;
                             crate::disk_change_prompt::intercept(app, doc, &path, false, crate::FormatChoices::default())
-                                .or_else(|| crate::dialogs::hr_save_loss_prompt::intercept(app, &path, true, choices)) // fork(smart-objects-io)
+                                .or_else(|| crate::dialogs::hr_save_loss_prompt::intercept(app, &path, true, choices.clone())) // fork(smart-objects-io)
                                 .unwrap_or_else(|| app.save_in_place(path, crate::FormatChoices::default()))
                         }
                         Some((false, path, _)) if photocraft_engine::file_cmds::saves_in_place(&path) => {
                             // Its own file is layered but can't hold what the document has now:
                             // fork(smart-objects-io): one card says so for every format.
-                            if let Some(r) = crate::dialogs::hr_save_loss_prompt::intercept(app, &path, true, choices) {
+                            if let Some(r) = crate::dialogs::hr_save_loss_prompt::intercept(app, &path, true, choices.clone()) {
                                 return r.map(Some);
                             }
                             app.save_as_with(None, choices)
@@ -379,7 +379,7 @@ fn invoke_file_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str, 
                             if app.save_options_open() {
                                 return Err(crate::SAVE_OPTIONS_OPEN.into());
                             }
-                            crate::disk_change_prompt::intercept(app, doc, &path, false, choices).unwrap_or_else(|| app.save_flat_in_place(path, choices))
+                            crate::disk_change_prompt::intercept(app, doc, &path, false, choices.clone()).unwrap_or_else(|| app.save_flat_in_place(path, choices))
                         }
                         // Any other flat file asks for its name; confirming its own file records a
                         // plain Save that writes the file an action is played on (#3531).

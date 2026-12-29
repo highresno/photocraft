@@ -12,14 +12,14 @@ pub(crate) const SAVE_OPTIONS_OPEN: &str = "Answer the TIFF, Targa, DDS, JPEG or
 /// `"tiffLayers"`) and a PSD/PSB's Maximize Compatibility (`"maximizeCompatibility"`). `None`
 /// asks in Save As and takes the default in automation saves, which never prompt (Maximize
 /// Compatibility: Preferences › File Handling decides).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct FormatChoices {
     pub tga_bits: Option<photocraft_io::TgaBits>,
     pub dds: Option<photocraft_io::DdsOptions>,
     pub jpeg: Option<jpeg_options_ui::JpegChoice>,
     pub tiff: Option<tiff_options_ui::TiffChoice>,
     pub maximize_compatibility: Option<bool>,
-    /// fork(guides-fields-text): PDF Options (`"pdfScale"`, `"pdfPpi"`, `"pdfBleed"`).
+    /// fork(guides-fields-text): PDF Options (`file_cmds::PDF_PAGE_KEYS`).
     pub pdf: Option<photocraft_io::pdf::hr_output::PdfPage>,
 }
 
@@ -86,7 +86,7 @@ impl FormatChoices {
             step["maximizeCompatibility"] = maximize.into();
         }
         if let Some(page) = self.pdf {
-            photocraft_engine::file_cmds::record_pdf_page(page, step);
+            photocraft_engine::file_cmds::record_pdf_page(&page, step);
         }
     }
 }
@@ -210,7 +210,7 @@ impl ExportSettings {
         opts.xmp = if self.xmp_all { photocraft_io::XmpEmbed::All } else { photocraft_io::XmpEmbed::None };
         opts.tga_bits = self.tga_bits;
         opts.encode.dds = self.dds;
-        opts.pdf_page = self.pdf_page;
+        opts.pdf_page = self.pdf_page.clone();
         opts.image_previews = self.image_previews;
         opts.psd_maximize_compatibility = self.psd_maximize_compatibility;
         opts.pcraft_full_composite = self.pcraft_full_composite;

@@ -11,7 +11,7 @@ pub fn tiff_would_write_layers(doc: &Document) -> bool {
 /// What a headless save writes beyond the format: JPEG quality and format, TIFF layers, Targa
 /// bits, DPX bits, DDS compression and mipmaps, PSD previews, the PSD merged image and the
 /// `.pcraft` full-size composite.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct SaveOpts {
     /// Photoshop's 0–12 JPEG scale.
     pub quality: Option<f64>,
@@ -39,8 +39,8 @@ pub(crate) struct SaveOpts {
     /// PDF: spot channels as overprinting Separation plates (`"pdfSpotPlates"`); on unless the
     /// params say `false`.
     pub pdf_spot_plates: bool,
-    /// fork(guides-fields-text): PDF: the page's scale, PPI and bleed.
-    pub pdf_page: photocraft_io::pdf::hr_output::PdfPage,
+    /// fork(guides-fields-text): PDF: what PDF Options asks for. Shared, so options stay cheap to copy.
+    pub pdf_page: std::sync::Arc<photocraft_io::pdf::hr_output::PdfPage>,
     /// PSD/PSB: embed the thumbnail resource (Preferences › File Handling › Image Previews).
     pub image_previews: bool,
     /// PSD/PSB: write the real merged image (Preferences › File Handling › Maximize PSD and PSB
@@ -96,7 +96,7 @@ impl SaveOpts {
             tiff_pyramid: tiff_bool_param(p, "tiffPyramid", cmd)?.unwrap_or(false),
             dds: dds_param(p, cmd)?.unwrap_or_default(),
             pdf_spot_plates: pdf_spot_plates_param(p, cmd)?,
-            pdf_page: super::pdf_page_param(p, cmd)?.unwrap_or_default(),
+            pdf_page: super::pdf_page_param(p, cmd)?.unwrap_or_default().into(),
             image_previews: file_handling.image_previews != crate::prefs::Ask::Never,
             psd_maximize_compatibility: maximize_compatibility_param(p, cmd)?.unwrap_or(file_handling.maximize_psd_compatibility != crate::prefs::Ask::Never),
             pcraft_full_composite: pcraft_full_composite_param(p, cmd)?.unwrap_or(file_handling.pcraft_full_composite),
@@ -255,7 +255,7 @@ pub(crate) fn encode(doc: &Document, path: &str, save: impl Into<SaveOpts>) -> R
         preserve_alpha: save.preserve_alpha,
         tga_bits: save.tga_bits,
         pdf_spot_plates: save.pdf_spot_plates,
-        pdf_page: save.pdf_page,
+        pdf_page: (*save.pdf_page).clone(),
         image_previews: save.image_previews,
         psd_maximize_compatibility: save.psd_maximize_compatibility,
         pcraft_full_composite: save.pcraft_full_composite,
@@ -284,7 +284,7 @@ pub(crate) fn encode(doc: &Document, path: &str, save: impl Into<SaveOpts>) -> R
     if let Some(f) = save.jpeg_format {
         opts.encode.jpeg_format = f;
     }
-    let (doc, mut notes) = for_file(doc, path);
+    let (doc, mut notes) = for_file(doc, path, Some(&save.pdf_page));
     photocraft_io::export(&doc, path, &opts)
         .map(|r| {
             notes.extend(r.warnings);
@@ -301,7 +301,9 @@ pub(crate) fn encode(doc: &Document, path: &str, save: impl Into<SaveOpts>) -> R
 /// - a flat file is the active artboard (UPSTREAM.md › The active artboard is the canvas);
 /// - a PSD names the build that wrote it, gets Adjustment Layers as Photoshop's own or as the
 ///   picture they make, and Effects the way Photoshop shows them (`fx_layer_cmds`).
-pub fn for_file<'a>(doc: &'a Document, path: &str) -> (std::borrow::Cow<'a, Document>, Vec<String>) {
+///
+/// `pdf`: what PDF Options asks for, which can be more than the active artboard.
+pub fn for_file<'a>(doc: &'a Document, path: &str, pdf: Option<&photocraft_io::pdf::hr_output::PdfPage>) -> (std::borrow::Cow<'a, Document>, Vec<String>) {
     use std::borrow::Cow;
     let mut notes = Vec::new();
     let ext = path.rsplit('.').next().unwrap_or(path).to_ascii_lowercase();
@@ -311,6 +313,8 @@ pub fn for_file<'a>(doc: &'a Document, path: &str) -> (std::borrow::Cow<'a, Docu
     }
     if matches!(ext.as_str(), "svg" | "ai") {
         doc = Cow::Owned(crate::hr_smart_unpack::for_vector_file(&doc));
+    } else if ext == "pdf" && pdf.is_some_and(|p| p.boards != photocraft_io::pdf::hr_output::Boards::Active) {
+        // fork(guides-fields-text): every artboard goes in.
     } else if !crate::file_cmds::layered_extension(&ext) {
         let flat = match crate::artboard_cmds::hr_model::flat_view(&doc) {
             Cow::Owned(d) => Some(d),
@@ -319,6 +323,9 @@ pub fn for_file<'a>(doc: &'a Document, path: &str) -> (std::borrow::Cow<'a, Docu
         if let Some(d) = flat {
             doc = Cow::Owned(d);
         }
+    }
+    if let Some(page) = pdf.filter(|_| ext == "pdf") {
+        doc = super::hr_pdf_page::tagged(doc, page);
     }
     if matches!(ext.as_str(), "psd" | "psb") {
         let stamped = match super::hr_build_stamp::stamped(&doc) {
