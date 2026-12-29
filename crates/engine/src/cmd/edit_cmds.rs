@@ -1167,6 +1167,7 @@ fn edit_guide(s: &mut Session, p: &Value) -> Result<Value> {
 fn new_bleed_guides(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let r = crate::artboard_cmds::hr_canvas::rect(&d.doc, d.active_layer);
+    let board = crate::artboard_cmds::hr_canvas::board(&d.doc, d.active_layer);
     let (x0, y0) = (f64::from(r.x0), f64::from(r.y0));
     let (w, h, dpi) = (f64::from(r.width()), f64::from(r.height()), d.doc.resolution_dpi as f64);
     let per_inch = s.prefs().units_and_rulers.point_size.per_inch();
@@ -1187,11 +1188,22 @@ fn new_bleed_guides(s: &mut Session, p: &Value) -> Result<Value> {
     let color = guide_color(p)?;
     s.edit("New Bleed Guides", |doc, _| {
         let guides = &mut doc.guides;
+        if let Some(b) = board {
+            guides.hr_clear_bleed(b);
+        }
         for (vertical, at) in [(true, x0 + bleed), (true, x0 + w - bleed), (false, y0 + bleed), (false, y0 + h - bleed)] {
-            let list = if vertical { &mut guides.vertical } else { &mut guides.horizontal };
-            if !list.iter().any(|g| (*g - at).abs() < 1e-6) {
-                list.push(at);
-            }
+            // A guide belongs to one board; the marked ones give a PDF its trim line (`hr_bleed`).
+            let at = if let Some(b) = board {
+                let at = guides.hr_place(vertical, at, b);
+                guides.hr_mark_bleed(vertical, at, b, true);
+                at
+            } else {
+                let list = if vertical { &mut guides.vertical } else { &mut guides.horizontal };
+                if !list.iter().any(|g| (*g - at).abs() < 1e-6) {
+                    list.push(at);
+                }
+                at
+            };
             if color.is_some() {
                 guides.set_color(vertical, at, color);
             }

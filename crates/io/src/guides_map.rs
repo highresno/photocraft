@@ -15,6 +15,9 @@
 //! following the preference colour). Export keeps both resources only while 1092 still
 //! describes the document's guides and colours; otherwise it leaves both out, so the file
 //! carries 1032 alone, as Photoshop files before version 2 did (#5966).
+//!
+//! fork(guides-fields-text): guides with colours of their own get both written new
+//! ([`fresh_resources`]).
 
 use photocraft_doc::{Document, Guides};
 
@@ -113,6 +116,38 @@ pub fn apply_colors(doc: &mut Document) {
             doc.guides.set_color(g.vertical, pos, Some(g.rgb));
         }
     }
+}
+
+/// fork(guides-fields-text): 1092 and 1097 for a document whose guides have colours of their own and
+/// no imported 1092 that still describes them (UPSTREAM.md › Guides and bleed in PSD and PDF). In
+/// 1032's order, as Photoshop writes them; every Photoshop file with guides in 1092 has 1097 too.
+pub(crate) fn fresh_resources(doc: &Document) -> Vec<photocraft_psd::ImageResource> {
+    let g = &doc.guides;
+    let own = g.vertical.iter().any(|p| g.color(true, *p).is_some()) || g.horizontal.iter().any(|p| g.color(false, *p).is_some());
+    if !own || doc.metadata.psd_resources.iter().any(|(id, _, d)| *id == GUIDES_V2 && describes(doc, d)) {
+        return Vec::new();
+    }
+    let all: Vec<(bool, f64)> = g.vertical.iter().map(|p| (true, *p)).chain(g.horizontal.iter().map(|p| (false, *p))).collect();
+    let count = u32::try_from(all.len()).unwrap_or(u32::MAX);
+    let (mut v2, mut ids) = (Vec::new(), count.to_be_bytes().to_vec());
+    for n in [2, 576, 576, count] {
+        v2.extend_from_slice(&n.to_be_bytes());
+    }
+    for (i, (vertical, pos)) in all.iter().enumerate() {
+        v2.extend_from_slice(&((pos * 32.0).round() as i32).to_be_bytes());
+        v2.extend_from_slice(&[u8::from(!vertical), 0]);
+        v2.extend_from_slice(&g.color(*vertical, *pos).unwrap_or(DEFAULT_GUIDE_RGB));
+        // Made from the guide, so saving twice writes the same file.
+        let mut key = pos.to_be_bytes().to_vec();
+        key.push(u8::from(*vertical));
+        key.extend_from_slice(&(i as u64).to_be_bytes());
+        let h = blake3::hash(&key).to_hex();
+        let id = format!("{}-{}-4{}-8{}-{}", &h[..8], &h[8..12], &h[12..15], &h[15..18], &h[18..30]);
+        for part in [&36u32.to_be_bytes()[..], id.as_bytes(), &[0; 4], &36u32.to_be_bytes()[..], b"00000000-0000-0000-0000-000000000000"] {
+            ids.extend_from_slice(part);
+        }
+    }
+    vec![photocraft_psd::ImageResource::new(GUIDES_V2, v2), photocraft_psd::ImageResource::new(GUIDE_IDS, ids)]
 }
 
 #[cfg(test)]

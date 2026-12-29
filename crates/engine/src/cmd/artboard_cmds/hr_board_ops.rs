@@ -80,9 +80,9 @@ fn follow(doc: &mut Document, id: LayerId, poses: Vec<(LayerId, [f64; 4])>, a: &
 /// colours and board go along.
 fn turn_guides(g: &mut photocraft_doc::Guides, board: LayerId, m: [f64; 6]) {
     let swaps = m[0].abs() < 1e-12 && m[3].abs() < 1e-12;
-    let owned: Vec<(bool, f64)> = g.hr_boards.iter().filter(|b| b.board == board).map(|b| (b.vertical, b.position)).collect();
+    let owned: Vec<(bool, f64, bool)> = g.hr_boards.iter().filter(|b| b.board == board).map(|b| (b.vertical, b.position, b.bleed)).collect();
     let mut moved = Vec::new();
-    for (vertical, pos) in owned {
+    for (vertical, pos, bleed) in owned {
         let list = if vertical { &mut g.vertical } else { &mut g.horizontal };
         let Some(i) = list.iter().position(|p| *p == pos) else { continue };
         list.remove(i);
@@ -96,9 +96,9 @@ fn turn_guides(g: &mut photocraft_doc::Guides, board: LayerId, m: [f64; 6]) {
             (true, true) => (false, m[1] * pos + m[5]),
             (false, true) => (true, m[2] * pos + m[4]),
         };
-        moved.push((to_vertical, to, colour));
+        moved.push((to_vertical, to, colour, bleed));
     }
-    for (vertical, to, colour) in moved {
+    for (vertical, to, colour, bleed) in moved {
         if !to.is_finite() {
             continue;
         }
@@ -107,6 +107,7 @@ fn turn_guides(g: &mut photocraft_doc::Guides, board: LayerId, m: [f64; 6]) {
             g.set_color(vertical, to, colour);
         }
         g.set_board(vertical, to, board);
+        g.hr_mark_bleed(vertical, to, board, bleed);
     }
 }
 

@@ -82,7 +82,7 @@ fn unchanged_guides_keep_both_resources_byte_exact() {
 }
 
 #[test]
-fn edited_guides_drop_both_resources() {
+fn edited_guides_never_keep_stale_resources() {
     let (base, _) = psd_to_document(&photoshop_file());
     let edits: [(&str, Edit); 4] = [
         ("clear", |d| d.guides = Default::default()),
@@ -96,11 +96,15 @@ fn edited_guides_drop_both_resources() {
         let mut d = base.clone();
         edit(&mut d);
         let out = document_to_psd(&d).unwrap();
-        assert!(resource(&out, GUIDES_V2).is_none(), "{name}: stale 1092 written");
-        assert!(resource(&out, GUIDE_IDS).is_none(), "{name}: stale 1097 written");
+        // fork(guides-fields-text): written new while a guide has its own colour, else left out.
+        let own = !d.guides.horizontal.is_empty();
+        assert_eq!((resource(&out, GUIDES_V2).is_some(), resource(&out, GUIDE_IDS).is_some()), (own, own), "{name}");
         let (back, _) = psd_to_document(&out);
         assert_eq!(back.guides.vertical, d.guides.vertical, "{name}");
         assert_eq!(back.guides.horizontal, d.guides.horizontal, "{name}");
+        for (vertical, p) in d.guides.vertical.iter().map(|p| (true, *p)).chain(d.guides.horizontal.iter().map(|p| (false, *p))) {
+            assert_eq!(back.guides.color(vertical, p), d.guides.color(vertical, p), "{name}: a stale colour");
+        }
     }
 }
 

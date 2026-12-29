@@ -118,9 +118,14 @@ pub(crate) fn artboard_block(guides: &Guides, l: &Layer, raw: &mut Vec<([u8; 4],
     match (l.artboard(), pos) {
         (None, Some(_)) => raw.retain(|(k, _)| !ARTBOARD_KEYS.contains(&k)),
         (None, None) => {}
-        (Some(a), Some(i)) if parse_artboard(&raw[i].1).as_ref() == Some(a) => {}
+        (Some(a), Some(i)) if parse_artboard(&raw[i].1).as_ref() == Some(a) => {
+            // fork(guides-fields-text): the kept block lists the board's guides as they are now.
+            if let Some(data) = crate::hr_guide_boards::refreshed(guides, l.id, &raw[i].1) {
+                raw[i].1 = data;
+            }
+        }
         (Some(a), pos) => {
-            let data = write_artboard(a, &guides_in(guides, a.rect));
+            let data = write_artboard(a, &crate::hr_guide_boards::listed(guides, l.id, a.rect)); // fork(guides-fields-text)
             match pos {
                 Some(i) => raw[i] = (*b"artb", data),
                 None => raw.push((*b"artb", data)),

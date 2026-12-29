@@ -40,6 +40,27 @@ asks for a round.
 
 ## Local changes
 
+### Guides and bleed in PSD and PDF (since 2026-12-29)
+- Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
+- What: a PSD keeps the guides' own colours and which artboard each guide belongs to, also when an
+  opened PSD's guides are changed and it is saved again. New Bleed Guide on a second artboard beside
+  the first makes all four guides there. A PDF page of an artboard with bleed guides carries the
+  trim line (TrimBox) and the bleed (BleedBox), as InDesign writes them; no crop marks. If the
+  guides no longer sit evenly (one moved or deleted, the board resized), the PDF is saved without
+  the boxes and the save says so.
+- Why: Magnus (2026-12-29): he makes print files; the printer must see where to cut.
+- How: `GuideBoard::bleed` marks the guides New Bleed Guide makes and `doc::hr_bleed::trim` reads
+  them. A guide's position is also its key, so a second board's guide at the same position is put
+  1/65536 px off (`Guides::hr_place`). PSD: `artb` lists (`guideIndeces`) come from the guides'
+  boards and are read back; image resources 1092 and 1097 are written new when a guide has a colour
+  of its own (layout from Photoshop's files; not opened in real Photoshop here).
+- Files: own `doc/src/hr_bleed.rs`, `io/src/hr_guide_boards.rs`, `io/src/pdf/hr_boxes.rs`,
+  `engine/tests/hr_bleed_export.rs`; hooks in `doc/src/lib.rs`, `io/src/{guides_map,comps_map,
+  psd_import,pdf}.rs`, `io/src/psd_export/document.rs`, `engine/src/cmd/{edit_cmds,artboard_cmds}.rs`,
+  `engine/src/cmd/artboard_cmds/{hr_canvas,hr_board_ops}.rs`.
+- On sync: if upstream writes 1092 itself, drop `guides_map::fresh_resources`; if it stores a bleed
+  per document or board, read that in `hr_boxes` and drop the mark. Keep `PrintPage::hr_boxes`.
+
 ### Pixels or millimetres per file (since 2026-12-29)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: the canvas info pill always shows zoom, the active artboard's size in px and in mm, a

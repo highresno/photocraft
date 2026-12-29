@@ -190,7 +190,7 @@ fn adopt_guides(doc: &mut Document, active: Option<LayerId>, boards: &[(LayerId,
                 continue;
             }
             if let Some(id) = owner_for(boards, act, vertical, pos) {
-                add.push(photocraft_doc::GuideBoard { vertical, position: pos, board: id });
+                add.push(photocraft_doc::GuideBoard { vertical, position: pos, board: id, bleed: false });
             }
         }
     }

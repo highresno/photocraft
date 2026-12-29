@@ -16,6 +16,7 @@ pub mod comps;
 pub mod effects;
 pub mod frame;
 pub mod hr_effect_layer; // fork(live-effects): UPSTREAM.md › Adjustment Layers replace what is below
+pub mod hr_bleed; // fork(guides-fields-text): UPSTREAM.md › Guides and bleed in PSD and PDF
 pub mod hr_builds; // fork(smart-objects-io): UPSTREAM.md › Imagine files (.imagine) with build stamp
 pub mod hr_fill; // fork(live-effects): UPSTREAM.md › Fill hides the layer, not its Effects
 pub mod hr_variants; // fork(generative-fill): UPSTREAM.md › Fixes from the full app test
@@ -944,6 +945,9 @@ pub struct GuideBoard {
     pub vertical: bool,
     pub position: f64,
     pub board: LayerId,
+    /// fork(guides-fields-text): made by New Bleed Guide, marks where the print is cut ([`hr_bleed`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bleed: bool,
 }
 
 /// One guide's own colour. It is keyed by orientation and position, not by index, so code that
@@ -987,7 +991,7 @@ impl Guides {
     /// fork(artboards): give the guide at `position` to `board`.
     pub fn set_board(&mut self, vertical: bool, position: f64, board: LayerId) {
         self.hr_boards.retain(|c| !(c.vertical == vertical && c.position == position));
-        self.hr_boards.push(GuideBoard { vertical, position, board });
+        self.hr_boards.push(GuideBoard { vertical, position, board, bleed: false });
     }
 }
 

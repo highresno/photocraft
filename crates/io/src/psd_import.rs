@@ -1392,6 +1392,10 @@ fn finish_import(mut doc: Document, mut cx: Ctx<'_>, ctl: &photocraft_raster::In
     crate::slices_map::import(&mut doc);
     cx.warnings.extend(crate::text_styles_map::import(&mut doc));
     cx.warnings.extend(crate::hr_psd_layers::restore(&mut doc)); // fork(live-effects, smart-objects-io): UPSTREAM.md › Live Effects
+    // fork(guides-fields-text): each guide's artboard (UPSTREAM.md › Guides and bleed in PSD and PDF).
+    if let Some(r) = cx.file.resources.iter().find(|r| r.id == 1032) {
+        crate::hr_guide_boards::import(&mut doc, &r.data);
+    }
     if ctl.cancelled() {
         return None;
     }

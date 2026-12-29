@@ -160,6 +160,7 @@ fn export_supported_document(
     }
     if !doc.guides.horizontal.is_empty() || !doc.guides.vertical.is_empty() {
         resources.push(ImageResource::new(1032, guides_resource(doc)));
+        resources.extend(crate::guides_map::fresh_resources(doc)); // fork(guides-fields-text)
     }
     if !extra.is_empty() {
         // One entry per extra channel, the merged transparency included (as in every file

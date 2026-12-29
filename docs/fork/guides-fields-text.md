@@ -9,6 +9,9 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   default), then adds four guides that far in from each edge of the active artboard in one undo
   step ("New Bleed Guides"). The board edge is the outer bleed edge; the guides mark the trim.
   The last values come back next time, also after a restart. (UPSTREAM.md › New Bleed Guide)
+  A PDF saved from the artboard then tells the printer where to cut (TrimBox) and how far the bleed
+  goes (BleedBox). (UPSTREAM.md › Guides and bleed in PSD and PDF)
+- **Guides in PSD.** Own colours and each guide's artboard are saved and read back.
 - **Guide colours as boxes.** New Guide, Edit Selected Guides, New Guide Layout and New Bleed
   Guide show Color as a row of boxes (the nine guide colours, then "+" for Custom… which opens
   the Color Picker); the chosen box is ringed. (UPSTREAM.md › Guide colours as clickable boxes)
@@ -87,6 +90,12 @@ Slug: `guides-fields-text` · Code tag: `fork(guides-fields-text)` · Last revie
   (`dialogs/hr_bleed_guide.rs`) is an ordinary command dialog (`__hrBleedGuide` mark): it reads
   the field with the number-field parser (`in_mm`) and sends a number, or the text when that
   parser can't read it (a percentage), and keeps the last values in a static (`LAST`, not saved).
+- **Bleed in PDF.** The command puts its guides with `Guides::hr_place` and marks them
+  (`GuideBoard::bleed`, saved in `.imagine`). `doc/src/hr_bleed.rs` `trim` turns a board's marks into
+  a trim line (one guide at the same distance from every edge, else `Uneven`); `io/src/pdf/hr_boxes.rs`
+  writes it on the page, for Save As PDF and Artboards to PDF. Crop marks are left out on purpose.
+- **Guides in PSD.** `io/src/hr_guide_boards.rs` (each board's list) and
+  `io/src/guides_map.rs` `fresh_resources` (colours). Tests: `engine/tests/hr_bleed_export.rs`.
 - **Colour boxes.** One widget, `new_guide_ui::color_swatch_row` → `SwatchPick` (Preset / Custom),
   used by New Guide, Edit Selected Guides (same dialog), New Guide Layout (`guide_layout_ui.rs`
   `preset_for` maps `#rrggbb` back to a box) and New Bleed Guide. The colours are the engine's
