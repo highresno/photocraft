@@ -21,6 +21,8 @@ struct Shown {
     /// The picture below it was made from ([`super::source`]'s key).
     source: [u8; 32],
     stamp: [u8; 32],
+    /// The list of Effects it was made with.
+    list: [u8; 32],
     render: [u8; 32],
     /// Keeps the tiles' addresses from being reused while the entry lives (no pixels are kept).
     #[allow(dead_code)] // held, never read: see above
@@ -49,7 +51,7 @@ pub(crate) fn note(doc: &Document, id: LayerId) {
     let Some(cache) = sm.cache.as_ref().filter(|c| c.tile_count() > 0) else { return };
     let (render, pins) = super::hr_shown::print(cache);
     let bytes = cache.tiles().fold(0usize, |n, (_, t)| n.saturating_add(t.len()));
-    let entry = Shown { contents: sm.contents_id, source, stamp, render, pins, surface: Some(cache.clone()), bytes };
+    let entry = Shown { contents: sm.contents_id, source, stamp, list: super::list_print(sm), render, pins, surface: Some(cache.clone()), bytes };
     let forgotten = {
         let mut shown = lock();
         shown.retain(|s| !(s.contents == entry.contents && s.stamp == entry.stamp));
@@ -83,6 +85,12 @@ fn trim(shown: &mut Vec<Shown>, budget: usize) -> Vec<[u8; 32]> {
     gone.retain(|g| !kept.iter().any(|k| k.source == *g));
     *shown = kept;
     gone
+}
+
+/// The list of Effects the render stack `sm` shows was made with; `None` when that isn't known.
+pub(super) fn list_of(sm: &photocraft_doc::SmartObject) -> Option<[u8; 32]> {
+    let render = super::hr_shown::print(sm.cache.as_ref()?).0;
+    lock().iter().rev().find(|s| s.contents == sm.contents_id && s.render == render).map(|s| s.list)
 }
 
 /// Whether Adjustment Layer `l` shows a render of exactly its current inputs. `true` for any other

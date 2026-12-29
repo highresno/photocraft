@@ -112,7 +112,8 @@ open with their effects moved into the list.
   `finish` (before commands that bake pixels, `bakes`) and `install`. `fx_layer_cmds/hr_effect_shown.rs`
   knows which render an Adjustment Layer shows (by its tiles) and remembers the last few. A cache
   without tiles = not rendered: the picture below shows. Guards: `hr_background_tests.rs` (+ ignored
-  random sessions and timing runs). Rough drag preview:
+  random sessions and timing runs). Since 2026-12-29 the worker first sends a rough picture of every
+  outdated layer (`hr_live_preview`), for changes that are worth it (`shows_far_off`). Rough drag preview:
   `hr_live_draft`. Fill split: `hr_fill_split` + doc `hr_fill`. Effect drag between layers:
   `hr_transfer` (`layer.liveEffects.transfer`).
   Adjustment Layers (2026-12-17): doc `hr_effect_layer.rs` (marker, `is_effect_layer`, the
@@ -150,7 +151,7 @@ open with their effects moved into the list.
 - **Own files** (delete on removal):
   - engine: `cmd/fx_layer_cmds.rs`, `cmd/fx_layer_cmds/{hr_live,hr_free_order,hr_stage_ids,hr_shown,hr_transfer,hr_fill_split,hr_below_memo,hr_effect_shown}.rs`,
     tests `cmd/fx_layer_cmds/{hr_audit_tests,hr_canvas_edges_tests,hr_everywhere_tests,hr_group_fx_tests,hr_live_audit_tests,hr_stage_mask_tests,hr_perf_tests,hr_background_tests}.rs`,
-    `cmd/hr_live_async.rs`, `cmd/hr_live_job.rs`, `cmd/hr_live_draft.rs`, `cmd/smart_cmds/hr_incremental.rs`.
+    `cmd/hr_live_async.rs`, `cmd/hr_live_job.rs`, `cmd/hr_live_preview.rs`, `cmd/hr_live_draft.rs`, `cmd/smart_cmds/hr_incremental.rs`.
   - doc: `src/hr_fill.rs`. compose: `src/hr_canvas_edges.rs`.
   - ui-egui: `panels/hr_fx_props.rs`, `panels/hr_fx_window.rs`, `panels/hr_fx_blend.rs`, `panels/hr_fx_rows.rs`,
     `panels/hr_fx_handles.rs`, `menus/hr_effects_tabs.rs`,

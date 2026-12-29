@@ -289,6 +289,74 @@ fn a_soft_mask_counts_once() {
     assert!((p[3] - 1.0).abs() < 0.01 && (0..3).all(|c| (p[c] - 0.5).abs() < 0.01), "{p:?}");
 }
 
+/// What shows at once, before the full renders, in `s` after its last change.
+fn preview(s: &Session) -> Option<Document> {
+    let doc = s.active().unwrap().doc.clone();
+    let p = crate::cmd::hr_live_preview::make(&doc, &[], &|| false)?;
+    let mut d = (*doc).clone();
+    assert!(p.put(&mut d));
+    assert!(!stale_effect_layers(&d).is_empty(), "the full render still follows");
+    Some(d)
+}
+
+fn pixel(d: &Document, x: i32, y: i32) -> Vec<f32> {
+    let r = Rect::new(x, y, x + 1, y + 1);
+    photocraft_compose::composite_to_surface(d, r, d.pixel_format(), None).read_region(r)
+}
+
+/// On a large file the old picture stayed for seconds after a layer under a slow Adjustment Layer
+/// was hidden, or an effect was switched off.
+#[test]
+fn hiding_a_layer_or_an_effect_shows_before_the_full_render() {
+    let _on = Background::on();
+    let (mut s, bg) = new_doc(400, 300);
+    let red = paste_red(&mut s, bg, Rect::new(0, 0, 400, 300));
+    s.execute("filter.other.offset", json!({"layer": red.0, "horizontal": 200, "vertical": 0, "undefinedAreas": "transparent"})).unwrap();
+    // Grain can't be made from a reduced copy.
+    let fx = adj(&mut s, &[("filter.noise.addNoise", json!({"amount": 1}))]);
+    assert!(settle(&mut s).2);
+    assert!(is_red(&at(&s, 300, 150)) && !is_red(&at(&s, 100, 150)));
+
+    let live = |s: &mut Session, id: LayerId| {
+        slow(s, fx);
+        s.execute("layer.smartFilter.setVisible", json!({"layer": id.0, "index": 0})).unwrap();
+        preview(s).expect("a picture at once")
+    };
+    let d = live(&mut s, red);
+    assert!(is_red(&pixel(&d, 100, 150)), "an effect under it off: {:?}", pixel(&d, 100, 150));
+    assert!(settle(&mut s).2);
+
+    slow(&s, fx);
+    vis(&mut s, red, false);
+    let d = preview(&s).expect("a picture at once");
+    assert!(!is_red(&pixel(&d, 300, 150)), "a layer under it off: {:?}", pixel(&d, 300, 150));
+    assert!(settle(&mut s).2);
+
+    // A small change keeps the old render meanwhile: it is right nearly everywhere.
+    slow(&s, fx);
+    paste_red(&mut s, bg, Rect::new(10, 10, 30, 30));
+    let doc = s.active().unwrap().doc.clone();
+    assert!(crate::cmd::hr_live_preview::make(&doc, &[], &|| false).is_none());
+    assert!(settle(&mut s).2);
+    assert!(is_red(&at(&s, 20, 20)));
+}
+
+/// A render that got lost on the way is made again, without another click.
+#[test]
+fn a_lost_render_is_made_again() {
+    let _on = Background::on();
+    let (mut s, bg) = new_doc(400, 300);
+    let red = paste_red(&mut s, bg, Rect::new(100, 80, 300, 220));
+    let fx = adj(&mut s, &blur());
+    settle(&mut s);
+    slow(&s, fx);
+    vis(&mut s, red, false);
+    s.poll_jobs();
+    crate::cmd::hr_live_job::lose(s.active().unwrap().doc.id);
+    assert!(settle(&mut s).2);
+    assert!(!is_red(&at(&s, 200, 150)));
+}
+
 // The ignored runs.
 
 fn rss() -> (u64, u64) {
@@ -448,6 +516,7 @@ fn all(s: &Session) -> Vec<(LayerId, bool, bool)> {
 
 fn fuzz(asynchronous: bool, seeds: std::ops::Range<u64>) {
     app_mode(asynchronous);
+    crate::cmd::hr_live_draft::register(crate::cmd::hr_live_draft::Scaler { factor: |_, _, k| k, scale: |_, _, _| {}, scale_by: |_, _, _| {} });
     let seeds = std::env::var("SEEDS").ok().and_then(|v| { let (a, b) = v.split_once('-')?; Some(a.parse().ok()?..b.parse().ok()?) }).unwrap_or(seeds);
     let fxs: Vec<(&str, Value)> = vec![
         ("filter.blur.gaussianBlur", json!({"radius": 3})),
@@ -459,6 +528,7 @@ fn fuzz(asynchronous: bool, seeds: std::ops::Range<u64>) {
         ("filter.distort.twirl", json!({"angle": 40})),
         ("layer.layerStyle.dropShadow", json!({})),
         ("filter.camera.hrVignette", json!({})),
+        ("filter.noise.addNoise", json!({"amount": 20})),
     ];
     let fxs: Vec<_> = fxs.into_iter().filter(|(c, _)| std::env::var("NOTWIRL").is_err() || !c.contains("twirl")).collect();
     let mut bad = 0;
@@ -467,6 +537,11 @@ fn fuzz(asynchronous: bool, seeds: std::ops::Range<u64>) {
         let mut s = Session::new();
         let (w, h) = (600, 520);
         s.execute("file.new", json!({"width": w, "height": h, "background": if seed % 2 == 0 {"white"} else {"transparent"}})).unwrap();
+        if seed % 3 != 0 {
+            // Two artboards, the picture and its Adjustment Layers on the second.
+            s.execute("layer.new.artboard", json!({"rect": [0, 0, 280, 500]})).unwrap();
+            s.execute("layer.new.artboard", json!({"rect": [300, 10, 280, 500]})).unwrap();
+        }
         picture_layer(&mut s, w, h);
         for _ in 0..2 {
             let f = fxs[r.n(fxs.len())].clone();
@@ -478,11 +553,30 @@ fn fuzz(asynchronous: bool, seeds: std::ops::Range<u64>) {
         for step in 0..14 {
             let ls = all(&s);
             let (id, _, _) = ls[r.n(ls.len())];
+            // Some clicks land while the button is still held (an eye toggled at the press).
+            let held = asynchronous && r.n(3) == 0;
+            crate::cmd::hr_live_draft::set_dragging(held);
+            if held {
+                for (id, _, _) in &ls {
+                    let d = &s.active().unwrap().doc;
+                    if let Some(LayerContent::Smart(sm)) = d.layer(*id).map(|l| &l.content) { la::timed(sm.contents_id, Duration::from_secs(1)); }
+                    if let Some(sm) = d.layer(*id).and_then(|l| l.effects.live.as_deref()) { la::timed(sm.contents_id, Duration::from_secs(1)); }
+                }
+            }
             let mut ex = |s: &mut Session, c: &str, p: Value| {
                 let e = s.execute(c, p.clone());
                 log.push(format!("{c} {p}{}", e.err().map_or(String::new(), |e| format!(" -> {e}"))));
             };
-            match r.n(13) {
+            match r.n(19) {
+                // Effects under an Adjustment Layer: added to a layer, their eyes, all of them, one deleted.
+                12 | 13 => {
+                    let (c, mut p) = fxs[r.n(fxs.len())].clone();
+                    ex(&mut s, "layer.select", json!({"layer": id.0}));
+                    p["layer"] = json!(id.0);
+                    ex(&mut s, c, p);
+                }
+                14 | 15 | 16 => ex(&mut s, "layer.smartFilter.setVisible", json!({"layer": id.0, "index": r.n(2)})),
+                17 => ex(&mut s, "layer.smartFilter.disableSmartFilters", json!({"layer": id.0})),
                 0 | 1 | 2 => {
                     let v = s.active().unwrap().doc.layer(id).unwrap().visible;
                     ex(&mut s, "layer.setProps", json!({"layer": id.0, "visible": !v}));
@@ -527,6 +621,11 @@ fn fuzz(asynchronous: bool, seeds: std::ops::Range<u64>) {
                 }
             }
             canvas.frame(&s);
+            if held {
+                s.poll_jobs();
+                canvas.frame(&s);
+                crate::cmd::hr_live_draft::set_dragging(false);
+            }
             if asynchronous && r.n(3) == 0 {
                 // The next click comes before the render lands; make some stacks count as slow.
                 for (id, _, _) in all(&s) {
@@ -641,3 +740,69 @@ fn hr_background_fast_hit_then_slow() {
     }
 }
 
+
+/// Magnus's file: a 9156 px artboard among others on a 42605 px canvas, locked Add Noise over a picture
+/// with another hidden below. Layers and effects under the Adjustment Layer off and on.
+#[test]
+#[ignore]
+fn hr_background_big_boards() {
+    app_mode(true);
+    let b: i32 = std::env::var("BOARD").ok().and_then(|v| v.parse().ok()).unwrap_or(9156);
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": b * 42605 / 9156, "height": b, "background": "transparent"})).unwrap();
+    let step = b + b / 100;
+    for i in 1..4 {
+        s.execute("layer.new.artboard", json!({"rect": [i * step, 0, b, b], "background": "transparent"})).unwrap();
+    }
+    s.execute("layer.new.artboard", json!({"rect": [0, 0, b, b], "background": "transparent"})).unwrap();
+    let fill = |s: &mut Session, name: &str, c: [f32; 4]| {
+        s.execute("layer.new.layer", json!({})).unwrap();
+        let id = s.active().unwrap().active_layer.unwrap();
+        s.edit(name, |doc, _| {
+            doc.layer_mut(id).unwrap().surface_mut().unwrap().fill_rect(Rect::new(0, 0, b, b), &c);
+            Ok(())
+        })
+        .unwrap();
+        id
+    };
+    let v2 = fill(&mut s, "V2", [0.0, 0.0, 1.0, 1.0]);
+    let v1 = fill(&mut s, "V1", [1.0, 0.0, 0.0, 1.0]);
+    s.execute("filter.blur.gaussianBlur", json!({"layer": v1.0, "radius": 30})).unwrap();
+    let noise = [("filter.noise.addNoise", json!({"amount": 5}))];
+    let a = adj(&mut s, &noise);
+    s.execute("layer.lockLayers", json!({"layer": a.0, "all": true})).ok();
+    s.execute("layer.lockLayers", json!({"layer": v1.0, "all": true})).ok();
+    for (d, _, l) in s.active().unwrap().doc.walk() {
+        eprintln!("  {d:?} {} {} {} live {}", l.id.0, l.name, l.content.kind_name(), l.effects.live.is_some());
+    }
+    eprintln!("start {:?} notice {:?}", settle(&mut s), la::take_notice());
+    let mut check = |what: &str, s: &mut Session, c: &str, p: Value| {
+        let old = at(s, b / 2, b / 2);
+        let t = Instant::now();
+        let e = s.execute(c, p).err();
+        let ui = t.elapsed().as_millis();
+        let mut first = (at(s, b / 2, b / 2) != old).then_some(ui);
+        while first.is_none() && t.elapsed() < Duration::from_secs(20) && (la::busy() || stale(s) > 0) {
+            s.poll_jobs();
+            if at(s, b / 2, b / 2) != old {
+                first = Some(t.elapsed().as_millis());
+            }
+            std::thread::sleep(Duration::from_millis(16));
+        }
+        let st = settle(s);
+        let st = (t.elapsed().as_secs_f64() * 1000.0, st.1, st.2);
+        eprint!("[new picture after {first:?} ms] ");
+        let rss = std::fs::read_to_string("/proc/self/status").unwrap_or_default().lines().find(|l| l.starts_with("VmRSS")).map(str::to_string);
+        eprintln!("{what:<22} err {e:?} UI {ui} ms done {:.0} ms worst poll {:.0} ok {} px {:?} notice {:?} {rss:?}", st.0, st.1, st.2, at(s, b / 2, b / 2), la::take_notice());
+    };
+    for _ in 0..2 {
+        check("V1 off", &mut s, "layer.setProps", json!({"layer": v1.0, "visible": false}));
+        check("V1 on", &mut s, "layer.setProps", json!({"layer": v1.0, "visible": true}));
+        check("effect on V1 off", &mut s, "layer.smartFilter.setVisible", json!({"layer": v1.0, "index": 0}));
+        check("effect on V1 on", &mut s, "layer.smartFilter.setVisible", json!({"layer": v1.0, "index": 0}));
+        check("V2 off", &mut s, "layer.setProps", json!({"layer": v2.0, "visible": false}));
+        check("V1 off", &mut s, "layer.setProps", json!({"layer": v1.0, "visible": false}));
+        check("both on", &mut s, "edit.undo", json!({}));
+        check("undo", &mut s, "edit.undo", json!({}));
+    }
+}

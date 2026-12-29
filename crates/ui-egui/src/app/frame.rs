@@ -102,8 +102,8 @@ impl PhotocraftApp {
         crate::hr_genfill_ui::tick(self, ctx); // fork(generative-fill): UPSTREAM.md › Generative Fill (later variants)
         // fork(live-effects): slow live Effects render in the background; keep drawing frames until they land,
         // and say so when one can't render (UPSTREAM.md › Live Effects).
-        if photocraft_engine::cmd::hr_live_async::busy() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(30));
+        if let Some(wait) = photocraft_engine::cmd::hr_live_async::next_poll() {
+            ctx.request_repaint_after(wait);
         }
         if let Some(msg) = photocraft_engine::cmd::hr_live_async::take_notice() {
             self.ui.status = msg;
@@ -261,6 +261,10 @@ impl PhotocraftApp {
         // A menu or dialog can start a filter after `jobs_ui::tick` ran in this frame. Keep
         // polling it even when the platform would otherwise put the event loop to sleep.
         jobs_ui::keep_polling(self, &ctx);
+        // fork(live-effects): likewise a render started while this frame was drawn (an eye clicked).
+        if let Some(wait) = photocraft_engine::cmd::hr_live_async::next_poll() {
+            ctx.request_repaint_after(wait);
+        }
         // Menus and buttons in this frame may have asked for a file dialog.
         self.poll_file_dialog(&ctx, Some(frame));
         // The Type tool's IME descriptor is the last writer of this pass: every panel and the

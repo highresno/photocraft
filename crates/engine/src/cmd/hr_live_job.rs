@@ -48,10 +48,18 @@ pub(crate) struct Done {
     pub result: live::Rendered,
 }
 
+/// What a worker sends back.
+pub(crate) enum Out {
+    /// Rough pictures for the time until the renders land.
+    Preview(super::hr_live_preview::Preview),
+    Done(Done),
+}
+
 struct Task {
     doc: Arc<Document>,
     skip: Vec<LayerId>,
     settle: bool,
+    preview: bool,
 }
 
 #[derive(Default)]
@@ -59,6 +67,8 @@ struct Shared {
     next: Option<Task>,
     /// What renders now, and from what.
     current: Option<(LayerId, [u8; 32], JobCtx)>,
+    /// The state it brings up to date, and the layers it leaves alone.
+    on: Option<(Arc<Document>, Vec<LayerId>)>,
     stop: bool,
     ended: bool,
 }
@@ -66,7 +76,7 @@ struct Shared {
 struct Job {
     doc: DocId,
     shared: Arc<Mutex<Shared>>,
-    rx: Receiver<Done>,
+    rx: Receiver<Out>,
     started: Instant,
 }
 
@@ -151,7 +161,7 @@ pub(crate) fn run(doc: &mut Document, wanted: fx::Wanted) {
     if !wanted.any {
         return;
     }
-    start(doc, wanted.drafts, wanted.slow);
+    start(doc, wanted.drafts, wanted.slow, true);
     if wanted.slow {
         return;
     }
@@ -159,8 +169,8 @@ pub(crate) fn run(doc: &mut Document, wanted: fx::Wanted) {
     let deadline = Instant::now() + WAIT;
     loop {
         match job.rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            Ok(done) => {
-                apply(doc, done);
+            Ok(out) => {
+                put(doc, out);
             }
             Err(RecvTimeoutError::Disconnected) => return,
             Err(RecvTimeoutError::Timeout) => {
@@ -183,6 +193,28 @@ fn take(doc: DocId) -> Option<Job> {
     Some(jobs.remove(i))
 }
 
+/// Drops the worker of `doc` with everything it has sent.
+#[cfg(test)]
+pub(crate) fn lose(doc: DocId) {
+    if let Some(job) = take(doc) {
+        lock(&job.shared).stop = true;
+    }
+}
+
+/// Whether a worker of document `doc` runs, or has results not taken yet.
+pub(crate) fn running(doc: DocId) -> bool {
+    lock(&JOBS).iter().any(|j| j.doc == doc)
+}
+
+/// Put what a worker sent into `doc`, when it is for what `doc` is now. Returns whether the
+/// document changed.
+pub(crate) fn put(doc: &mut Document, out: Out) -> bool {
+    match out {
+        Out::Preview(p) => p.put(doc),
+        Out::Done(d) => apply(doc, d),
+    }
+}
+
 /// Put `done` into `doc`, when it was made from what the layer is made from now. Returns whether
 /// the document changed.
 pub(crate) fn apply(doc: &mut Document, done: Done) -> bool {
@@ -201,13 +233,24 @@ pub(crate) fn apply(doc: &mut Document, done: Done) -> bool {
     true
 }
 
+/// Whether two states of a document need the same renders.
+fn same_state(a: &Document, b: &Document) -> bool {
+    let wanted = |d: &Document| stale(d).into_iter().filter_map(|id| Some((id, live::stamp(d, d.layer(id)?)))).collect::<Vec<_>>();
+    crate::layer_multi_cmds::same_pixels(a, b) && wanted(a) == wanted(b)
+}
+
 /// Give the document's worker `doc` to bring up to date (all but `skip`), starting it when it
-/// isn't running. `settle`: wait a moment first for a newer state.
-pub(crate) fn start(doc: &Document, skip: Vec<LayerId>, settle: bool) {
+/// isn't running. `settle`: wait a moment first for a newer state. `preview`: show a rough picture
+/// until the renders land.
+pub(crate) fn start(doc: &Document, skip: Vec<LayerId>, settle: bool, preview: bool) {
     let mut jobs = lock(&JOBS);
     if let Some(job) = jobs.iter().rfind(|j| j.doc == doc.id) {
         let mut shared = lock(&job.shared);
         if !shared.ended {
+            // Already on exactly this: the edit started it, and the poll after it asks again.
+            if shared.next.is_none() && shared.on.as_ref().is_some_and(|(d, s)| *s == skip && same_state(d, doc)) {
+                return;
+            }
             // A render the new state has no use for ends now.
             let mut useless = false;
             if let Some((id, st, ctx)) = &shared.current
@@ -216,11 +259,13 @@ pub(crate) fn start(doc: &Document, skip: Vec<LayerId>, settle: bool) {
                 ctx.cancel();
                 useless = true;
             }
-            shared.next = Some(Task { doc: Arc::new(doc.clone()), skip, settle: settle && useless });
+            // A state not looked at yet keeps its wish for a preview.
+            let preview = preview || shared.next.as_ref().is_some_and(|t| t.preview);
+            shared.next = Some(Task { doc: Arc::new(doc.clone()), skip, settle: settle && useless, preview });
             return;
         }
     }
-    let shared = Arc::new(Mutex::new(Shared { next: Some(Task { doc: Arc::new(doc.clone()), skip, settle }), ..Shared::default() }));
+    let shared = Arc::new(Mutex::new(Shared { next: Some(Task { doc: Arc::new(doc.clone()), skip, settle, preview }), ..Shared::default() }));
     let (tx, rx) = std::sync::mpsc::channel();
     let gate = crate::jobs::render_authorization();
     let theirs = shared.clone();
@@ -236,16 +281,33 @@ pub(crate) fn start(doc: &Document, skip: Vec<LayerId>, settle: bool) {
 }
 
 /// The worker: the newest state it was given, lowest stale stack first, until nothing is stale.
-fn work(shared: &Mutex<Shared>, tx: &Sender<Done>) {
+fn work(shared: &Mutex<Shared>, tx: &Sender<Out>) {
     let mut doc: Option<(Document, Vec<LayerId>)> = None;
     // Each stack once per state: one that stays stale after its render must not run forever.
     let mut tried: HashSet<(LayerId, [u8; 32])> = HashSet::new();
     loop {
         // Taken in a statement of its own: the lock must be free again inside ([`settled`]).
-        let next = lock(shared).next.take();
+        let next = {
+            let mut s = lock(shared);
+            let next = s.next.take();
+            if let Some(t) = &next {
+                s.on = Some((t.doc.clone(), t.skip.clone()));
+            }
+            next
+        };
         if let Some(t) = next {
             if t.settle && !settled(shared) {
                 continue;
+            }
+            if t.preview {
+                let newer = || lock(shared).next.is_some();
+                // Never in the way of the real renders.
+                let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| super::hr_live_preview::make(&t.doc, &t.skip, &newer)));
+                if let Ok(Some(p)) = made
+                    && tx.send(Out::Preview(p)).is_err()
+                {
+                    return;
+                }
             }
             doc = Some((Arc::unwrap_or_clone(t.doc), t.skip));
             tried.clear();
@@ -309,7 +371,7 @@ fn work(shared: &Mutex<Shared>, tx: &Sender<Done>) {
                 }
             }
         }
-        if !apply(d, Done { layer: id, stamp: st, result: result.clone() }) || tx.send(Done { layer: id, stamp: st, result }).is_err() {
+        if !apply(d, Done { layer: id, stamp: st, result: result.clone() }) || tx.send(Out::Done(Done { layer: id, stamp: st, result })).is_err() {
             return;
         }
     }
@@ -330,7 +392,7 @@ fn settled(shared: &Mutex<Shared>) -> bool {
 
 /// The finished renders of the documents `open` says are open, oldest first. Workers of documents
 /// closed since are stopped.
-pub(crate) fn finished(open: impl Fn(DocId) -> bool) -> Vec<(DocId, Done)> {
+pub(crate) fn finished(open: impl Fn(DocId) -> bool) -> Vec<(DocId, Out)> {
     let mut out = Vec::new();
     lock(&JOBS).retain(|j| {
         if !open(j.doc) {

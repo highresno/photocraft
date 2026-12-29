@@ -139,7 +139,8 @@ pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
         memos.push(m);
         return Some(FxSource { key, below: below.to_vec(), raw: None, owner: None, area: canvas, contents: sm.contents_id });
     }
-    if memos.iter().filter(|m| same(m)).count() >= hr_effect_shown::PER_LAYER
+    // Two more than the renders kept: a rough picture below (hr_live_preview) has a key for a while.
+    if memos.iter().filter(|m| same(m)).count() >= hr_effect_shown::PER_LAYER + 2
         && let Some(i) = memos.iter().position(same)
     {
         memos.remove(i);
@@ -159,7 +160,7 @@ pub(crate) fn source(doc: &Document, sm: &SmartObject) -> Option<FxSource> {
 
 /// fork(live-effects): forget the pictures below with these keys (their renders are gone, hr_effect_shown):
 /// they hold on to the pixels of layers since changed.
-fn forget_sources(keys: &[[u8; 32]]) {
+pub(crate) fn forget_sources(keys: &[[u8; 32]]) {
     if !keys.is_empty() {
         MEMOS.lock().unwrap_or_else(PoisonError::into_inner).retain(|m| !keys.contains(&m.key));
     }
@@ -170,6 +171,22 @@ fn forget_sources(keys: &[[u8; 32]]) {
 /// any other layer.
 pub(crate) fn effect_stamp(doc: &Document, l: &Layer) -> Option<[u8; 32]> {
     effect_stamps(doc, l).map(|(_, stamp)| stamp)
+}
+
+/// fork(live-effects): the key of the picture below Adjustment Layer `l`.
+pub(crate) fn below_key(doc: &Document, l: &Layer) -> Option<[u8; 32]> {
+    match &l.content {
+        LayerContent::Smart(sm) if is_effect(sm) => source(doc, sm).map(|s| s.key),
+        _ => None,
+    }
+}
+
+/// fork(live-effects): the area Adjustment Layer `l` covers.
+pub(crate) fn below_area(doc: &Document, l: &Layer) -> Option<Rect> {
+    match &l.content {
+        LayerContent::Smart(sm) if is_effect(sm) => source(doc, sm).map(|s| s.area),
+        _ => None,
+    }
 }
 
 /// [`effect_stamp`], with the key of the picture below in front.
@@ -192,6 +209,28 @@ fn effect_stamps(doc: &Document, l: &Layer) -> Option<([u8; 32], [u8; 32])> {
         h.update(&mask_fingerprint(m));
     }
     Some((src.key, *h.finalize().as_bytes()))
+}
+
+/// fork(live-effects): the list of Effects in `sm`: what is on, with which settings.
+fn list_print(sm: &SmartObject) -> [u8; 32] {
+    let mut h = blake3::Hasher::new();
+    h.update(serde_json::to_string(&sm.smart_filters).unwrap_or_default().as_bytes());
+    h.update(&[u8::from(sm.filters_enabled)]);
+    *h.finalize().as_bytes()
+}
+
+/// fork(live-effects): whether what layer `l` shows is so far from what it should show that a rough render is
+/// better until the full one lands (hr_live_preview): an effect or a setting changed, or a large
+/// part of the picture below (a layer hidden, not a brush dab).
+pub(crate) fn shows_far_off(doc: &Document, l: &Layer) -> bool {
+    let LayerContent::Smart(sm) = &l.content else {
+        return l.effects.live.as_deref().is_some_and(|sm| hr_shown::list_of(sm) != Some(list_print(sm)));
+    };
+    if !is_effect(sm) {
+        return false;
+    }
+    const LARGE: f64 = 0.2;
+    hr_effect_shown::list_of(sm) != Some(list_print(sm)) || source(doc, sm).is_some_and(|s| hr_below_memo::changed_share(doc, &s.below, s.area, sm.contents_id) > LARGE)
 }
 
 /// fork(live-effects): whether Adjustment Layer `l` draws per tile (hr_pointwise): nothing to render.

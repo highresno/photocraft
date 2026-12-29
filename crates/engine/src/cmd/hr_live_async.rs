@@ -32,8 +32,21 @@ static TIMES: Mutex<Option<HashMap<SmartContentsId, Duration>>> = Mutex::new(Non
 static NOTICE: Mutex<Option<String>> = Mutex::new(None);
 /// A worker's answer: the new render, `None` when the layer has no stack any more.
 pub(crate) type Rendered = Result<Option<Surface>, String>;
-/// The active document state [`install`] last looked for stale stacks in.
-static LAST_SCAN: Mutex<Option<(DocId, u64, usize)>> = Mutex::new(None);
+/// The active document state [`install`] last looked for stale stacks in, when, and how many
+/// times.
+static LAST_SCAN: Mutex<Option<(State, web_time::Instant, u32)>> = Mutex::new(None);
+/// Whether that state had stale stacks.
+static STALE: AtomicBool = AtomicBool::new(false);
+/// The document state [`replace`] last made: not a change by the user.
+static OURS: Mutex<Option<State>> = Mutex::new(None);
+type State = (DocId, u64, usize);
+
+fn state_of(s: &crate::DocState) -> State {
+    (s.doc.id, s.revision, std::sync::Arc::as_ptr(&s.doc) as usize)
+}
+/// A state that was looked at is looked at again after this, and then ever less often: whatever
+/// went wrong with its renders, an old picture never stays for good.
+const LOOK_AGAIN: Duration = Duration::from_secs(1);
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -99,6 +112,15 @@ pub fn busy() -> bool {
     super::hr_live_job::busy()
 }
 
+/// When the app should draw a frame for the background renders at the latest, so that they are
+/// picked up without the pointer moving. `None` when nothing is outstanding.
+pub fn next_poll() -> Option<Duration> {
+    if busy() {
+        return Some(Duration::from_millis(30));
+    }
+    STALE.load(Ordering::Relaxed).then_some(LOOK_AGAIN)
+}
+
 /// The latest "an effect could not be shown" message, once, for the status bar.
 pub fn take_notice() -> Option<String> {
     lock(&NOTICE).take()
@@ -117,6 +139,22 @@ pub(crate) fn timed(contents: SmartContentsId, took: Duration) {
 /// effect that reads the whole picture ([`heavy`]).
 pub(crate) fn defer(sm: &photocraft_doc::SmartObject) -> bool {
     enabled() && (heavy(sm) || lock(&TIMES).as_ref().and_then(|t| t.get(&sm.contents_id)).is_some_and(|d| *d >= SLOW))
+}
+
+/// From this many pixels a render is a wait, whatever the last one took: that may have been a
+/// brush dab, which renders only its own spot.
+const LARGE: i64 = 6_000_000;
+
+/// Whether stack `sm`, over `area` pixels, may take a while: it isn't known to be quick.
+pub(crate) fn maybe_slow(sm: &photocraft_doc::SmartObject, area: i64) -> bool {
+    area >= LARGE || heavy(sm) || lock(&TIMES).as_ref().and_then(|t| t.get(&sm.contents_id)).is_none_or(|d| *d >= SLOW)
+}
+
+/// Whether stack `sm`, over `area` pixels, takes so long that the picture below it, without its
+/// Effects, is better meanwhile than the old one.
+pub(crate) fn takes_long(sm: &photocraft_doc::SmartObject, area: i64) -> bool {
+    const LONG: Duration = Duration::from_millis(700);
+    area >= LARGE || lock(&TIMES).as_ref().and_then(|t| t.get(&sm.contents_id)).is_some_and(|d| *d >= LONG)
 }
 
 /// fork(live-effects): whether stack `sm` renders in the background even the first time (no render
@@ -286,6 +324,7 @@ fn replace(state: &mut crate::DocState, doc: Document) {
         state.saved_revision = state.revision;
     }
     state.last_damage = crate::layer_multi_cmds::step_damage(&before, &state.doc);
+    *lock(&OURS) = Some(state_of(state));
 }
 
 /// Put finished background renders into their documents, and start on any stack of the active
@@ -308,7 +347,7 @@ pub(crate) fn install(s: &mut Session) {
         let mut doc = (*state.doc).clone();
         let mut changed = false;
         for (_, d) in mine {
-            if super::hr_live_job::apply(&mut doc, d) {
+            if super::hr_live_job::put(&mut doc, d) {
                 changed = true;
             } else {
                 *lock(&LAST_SCAN) = None;
@@ -333,13 +372,21 @@ pub(crate) fn install(s: &mut Session) {
     }
     {
         let mut last = lock(&LAST_SCAN);
-        let now = (state.doc.id, state.revision, std::sync::Arc::as_ptr(&state.doc) as usize);
-        if *last == Some(now) {
-            return;
-        }
-        *last = Some(now);
+        let now = state_of(state);
+        let times = match *last {
+            Some((seen, at, times)) if seen == now => {
+                if super::hr_live_job::running(state.doc.id) || at.elapsed() < LOOK_AGAIN.saturating_mul(1 << times.min(6)) {
+                    return;
+                }
+                times + 1
+            }
+            _ => 0,
+        };
+        *last = Some((now, web_time::Instant::now(), times));
     }
-    if super::hr_live_job::stale(&state.doc).is_empty() {
+    let stale = !super::hr_live_job::stale(&state.doc).is_empty();
+    STALE.store(stale, Ordering::Relaxed);
+    if !stale {
         return;
     }
     // Undo of an eye click: the renders of that state are still known. Lowest first, since each
@@ -351,7 +398,9 @@ pub(crate) fn install(s: &mut Session) {
         changed = true;
     }
     if !super::hr_live_job::stale(&doc).is_empty() {
-        super::hr_live_job::start(&doc, Vec::new(), true);
+        // A rough picture first only after a change by the user, not for each render that lands.
+        let theirs = *lock(&OURS) != Some(state_of(state));
+        super::hr_live_job::start(&doc, Vec::new(), true, theirs);
     }
     if changed && let Some(state) = s.active_mut() {
         replace(state, doc);

@@ -130,6 +130,7 @@ pub(crate) mod hr_upscale_layers; // fork(ai-upscale): which pictures of a docum
 pub(crate) mod hr_upscale_pixels; // fork(ai-upscale): one picture through the model
 pub mod hr_live_async; // fork(live-effects): slow live Effects render in the background
 pub(crate) mod hr_live_job; // fork(live-effects): the one background render of a document's Effects
+mod hr_live_preview; // fork(live-effects): a rough, right picture at once while a slow render runs
 pub mod hr_live_draft; // fork(live-effects): rough Effects while dragging
 mod hr_live_gpu_drag; // fork(pixel-effects): full-quality Effects while dragging when all are on the GPU
 pub(crate) mod hr_live_depth; // fork(pixel-effects): live Lens Blur depth

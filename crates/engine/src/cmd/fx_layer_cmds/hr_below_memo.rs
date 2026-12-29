@@ -63,6 +63,17 @@ pub(super) fn composite(doc: &Document, below: &[Layer], area: Rect, contents: S
     surface
 }
 
+/// How much of `area` changed below Adjustment Layer `contents` since its last render, 0 to 1. All of
+/// it when that isn't known.
+pub(super) fn changed_share(doc: &Document, below: &[Layer], area: Rect, contents: SmartContentsId) -> f64 {
+    let mut d = doc.clone();
+    d.layers = below.to_vec();
+    let kept = BELOW.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(m) = kept.iter().find(|m| m.contents == contents && m.area == area) else { return 1.0 };
+    let Some(r) = crate::layer_multi_cmds::step_damage(&m.doc, &d) else { return 1.0 };
+    r.intersect(&area).size().area() as f64 / (area.size().area() as f64).max(1.0)
+}
+
 /// Forget every remembered picture (Edit › Purge).
 pub(crate) fn purge() {
     BELOW.lock().unwrap_or_else(PoisonError::into_inner).clear();

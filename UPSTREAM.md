@@ -163,6 +163,26 @@ asks for a round.
   of pixels, see whether the model should do those too. If upstream adds its own Generative
   Upscale, compare results and keep the better one.
 
+### Adjustment Layers show a change at once (since 2026-12-29)
+- Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
+- What: hiding a layer under an Adjustment Layer, or switching an effect under it off, shows after
+  about 0.15 s, also on very large artboards. Until the full render is done it is a rough one made
+  from a reduced copy; when an effect can't be reduced (Add Noise) the picture below shows without
+  the effects. A small change (a brush stroke) keeps the old render meanwhile, as before. And a
+  render that got lost on the way is made again by itself, without a click or a mouse move.
+- Why: Magnus (2026-12-29, "oppdateres ikke adjustmentlayeret og viser gammelt"). On a 9156 x 9156
+  artboard the old picture stayed for 6 to 7 s, with nothing to tell that a new one was coming.
+- How: before the full renders the worker makes a preview of all outdated layers, bottom to top
+  (`cmd/hr_live_preview.rs`), and sends it as one. It is never recorded as current, so the full
+  render always follows. `fx_layer_cmds::shows_far_off` decides whether the change is worth it.
+  `hr_live_async::install` looks at an unchanged document again after 1, 2, 4 ... 64 s while
+  something is outdated, and `next_poll` keeps frames coming for that. The app also asks for a
+  frame after the panels are drawn: a render started by a click in a panel got none before.
+- Files: engine `cmd/hr_live_preview.rs` (new), `cmd/{hr_live_job,hr_live_async,hr_live_draft}.rs`,
+  `cmd/fx_layer_cmds.rs`, `cmd/fx_layer_cmds/{hr_effect_shown,hr_shown,hr_below_memo}.rs`,
+  `cmd/fx_layer_cmds/hr_background_tests.rs`; ui-egui `app/frame.rs` (two `next_poll` calls).
+- On sync: keep the second `next_poll` call right after `jobs_ui::keep_polling` in `frame.rs`.
+
 ### Adjustment Layers never freeze the app (since 2026-12-27)
 - Area: [docs/fork/live-effects.md](docs/fork/live-effects.md)
 - What: switching an Adjustment Layer, its effects or a layer below it off and on answers at once;

@@ -80,6 +80,13 @@ pub(crate) fn render(doc: &Document, id: LayerId) -> Option<Surface> {
             _ => l.effects.live.as_deref().and_then(|sm| sm.cache.clone()),
         });
     }
+    rough(doc, id)
+}
+
+/// A rough render of layer `id`'s Effects at full size, from a reduced copy: `None` when the stack
+/// can't be reduced. Also what shows after a click while the full render is made (hr_live_preview).
+pub(crate) fn rough(doc: &Document, id: LayerId) -> Option<Surface> {
+    let l = doc.layer(id)?;
     let scaler = SCALER.get()?;
     // fork(live-effects): an Adjustment Layer's own list too (UPSTREAM.md › Adjustment Layers render in the background).
     let effect_layer = fx::is_effect_layer(l);

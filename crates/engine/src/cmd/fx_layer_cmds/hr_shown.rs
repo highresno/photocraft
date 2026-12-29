@@ -22,6 +22,8 @@ use photocraft_raster::{Surface, Tile};
 struct Shown {
     contents: SmartContentsId,
     stamp: [u8; 32],
+    /// The list of Effects it was made with.
+    list: [u8; 32],
     render: [u8; 32],
     /// The render's tiles, held weakly so no other tile can take their address while the entry
     /// lives (no pixels are kept).
@@ -99,7 +101,7 @@ pub(crate) fn note(doc: &Document, id: LayerId) {
     let Some(sm) = l.effects.live.as_deref() else { return };
     let Some(cache) = sm.cache.as_ref() else { return };
     let (render, pins) = print(cache);
-    let entry = Shown { contents: sm.contents_id, stamp: stamp(doc, l), render, pins };
+    let entry = Shown { contents: sm.contents_id, stamp: stamp(doc, l), list: super::list_print(sm), render, pins };
     let mut shown = lock();
     shown.retain(|s| !(s.contents == entry.contents && s.stamp == entry.stamp));
     let mine = shown.iter().filter(|s| s.contents == entry.contents).count();
@@ -111,6 +113,12 @@ pub(crate) fn note(doc: &Document, id: LayerId) {
     shown.push(entry);
     let over = shown.len().saturating_sub(ENTRIES);
     shown.drain(..over);
+}
+
+/// The list of Effects the render stack `sm` shows was made with; `None` when that isn't known.
+pub(super) fn list_of(sm: &photocraft_doc::SmartObject) -> Option<[u8; 32]> {
+    let render = print(sm.cache.as_ref()?).0;
+    lock().iter().rev().find(|s| s.contents == sm.contents_id && s.render == render).map(|s| s.list)
 }
 
 /// Whether layer `l` of `doc` shows a render of its Effects made from exactly the inputs it has
