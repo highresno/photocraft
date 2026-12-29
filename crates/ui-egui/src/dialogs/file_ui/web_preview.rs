@@ -54,7 +54,10 @@ pub fn prepare_table(app: &PhotocraftApp, f: &mut Map<String, Value>) -> Result<
         let settings = WebSettings::from_params(&source, "preview").map_err(|e| e.to_string())?;
         // Bound palette preparation as well as the displayed image. The fixed table is then
         // passed unchanged to full-resolution export, so the swatches are the file's colours.
-        let (w, h) = dimensions(&st.doc, &source)?;
+        // fork(artboards): the palette of the active artboard, the one written.
+        let one = photocraft_engine::artboard_cmds::hr_canvas::board(&st.doc, st.active_layer)
+            .map_or(std::borrow::Cow::Borrowed(&*st.doc), |b| photocraft_engine::artboard_cmds::hr_canvas::one_board(&st.doc, b));
+        let (w, h) = dimensions(&one, &source)?;
         let scale = (2048.0 / w.max(h)).min(1.0);
         let mut proxy = source.clone();
         if let Some(m) = proxy.as_object_mut() {
@@ -63,7 +66,7 @@ pub fn prepare_table(app: &PhotocraftApp, f: &mut Map<String, Value>) -> Result<
             m.insert("height".into(), json!((h * scale).round().max(1.0)));
             m.insert("resample".into(), json!(proxy_resample(&source, scale)));
         }
-        let (doc, _, _) = web_cmds::web_document(&st.doc, &proxy, &settings).map_err(|e| e.to_string())?;
+        let (doc, _, _) = web_cmds::web_document(&one, &proxy, &settings).map_err(|e| e.to_string())?;
         f.insert("__paletteApproximate".into(), json!(scale < 1.0));
         let buf = photocraft_compose::flatten(&doc);
         let mut optimized = web_cmds::optimize(&buf.px, doc.size.width as usize, doc.bounds(), &settings, None, None, None, doc.resolution_dpi, false)

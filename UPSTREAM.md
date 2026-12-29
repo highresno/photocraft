@@ -81,6 +81,21 @@ asks for a round.
 - On sync: if upstream writes 1092 itself, drop `guides_map::fresh_resources`; if it stores a bleed
   per document or board, read that in `hr_output` and drop the mark. Keep `PrintPage::hr_entries`.
 
+### Export As exports the artboard you choose (since 2026-12-29)
+
+- What: Export As shows the active artboard's size (before: the whole hidden canvas, 42605 × 9156
+  for a 9156 × 9156 board) and, with several boards, an Artboard menu: any board, or All Artboards
+  (one file each, named as Layer › Export As names several layers). A typed Width no longer
+  squeezes the picture. Save for Web shows the active board too. The preview of a big picture is
+  flattened small first instead of resizing every layer, and its spinner is visible.
+- Why: Magnus (2026-12-29, decision card): the numbers did not follow the artboard.
+- Files: own `ui-egui/src/dialogs/hr_export_boards.rs`; hooks in `dialogs/export_dialog.rs`
+  (`write_batch` is the file loop shared by layers and boards), `dialogs/file_ui/web.rs`,
+  `web_preview.rs`, `dialogs.rs`; engine `artboard_cmds/hr_canvas.rs` (`one_board`),
+  `session/documents.rs` (`note_layer_change`). A big TIFF shows no size estimate.
+- On sync: keep the `fork(artboards)` hooks in `export_dialog.rs`; if upstream reworks the dialog,
+  its size must come from `boards::opening` and its document from `boards::source`.
+
 ### Pixels or millimetres per file (since 2026-12-29)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: the canvas info pill always shows zoom, the active artboard's size in px and in mm, a

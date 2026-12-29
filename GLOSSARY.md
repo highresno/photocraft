@@ -63,6 +63,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Artboard | top-level group with `Layer::artboard()` (`photocraft_doc::Artboard`); model `artboard_cmds::hr_model` | `crates/engine/src/cmd/artboard_cmds/hr_model.rs`; area doc `docs/fork/artboards.md` | Illustrator: Artboard; Figma: Frame |
 | Active artboard (= "the canvas") | `artboard_cmds::hr_canvas` (`board_of`, `rect`, `layer_rect`, `flat_board`); shell `canvas/hr_canvas.rs` | `crates/engine/src/cmd/artboard_cmds/hr_canvas.rs` | never `doc.bounds()` / `doc.size` for what Magnus sees as the canvas |
 | Artboard Size | `image.canvasSize` (code label "Canvas Size…", shown name in `hr_labels.rs` FEATURES) | `artboard_cmds/hr_model.rs::artboard_size` | Canvas Size (Photoshop) |
+| Artboard menu, All Artboards (Export As) | `__board` field, `dialogs::hr_export_boards` | `crates/ui-egui/src/dialogs/hr_export_boards.rs` | Export for Screens (Illustrator) |
 | Artboards panel, All Artboards (Layers) | `panels/hr_artboards.rs`, `window.panel.artboards`, `LayersPanelOptions::hr_all_artboards` | `crates/ui-egui/src/panels/hr_artboards.rs` | |
 | Fit All Artboards on Screen (Shift+F) | `view.hrFitAllArtboards`, `artboard_ui::fit_all_artboards` | `canvas/artboard_ui.rs` | Illustrator: Fit All in Window |
 | Finder (Layers search) | `hr_layers_finder` | `panels/hr_layers_finder.rs` | |

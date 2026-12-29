@@ -230,7 +230,9 @@ pub fn guide_extent(doc: &Document, vertical: bool, pos: f64) -> Option<Rect> {
 /// `Document` (file exports, Print, jobs on another thread). [`note_active`] keeps it current.
 static ACTIVE: std::sync::Mutex<Vec<(photocraft_doc::DocId, LayerId)>> = std::sync::Mutex::new(Vec::new());
 
-/// Records the session's active document and layer (at the start of every command).
+/// Records the session's active document and layer: at the start of every command, and again when
+/// the active layer changed. Without the second, picking another board and saving at once wrote
+/// the board picked before.
 pub(crate) fn note_active(s: &Session) {
     if !enabled() {
         return;
@@ -259,7 +261,16 @@ pub fn noted_active(doc: &Document) -> Option<LayerId> {
 /// other boards or past its edges. The document itself with the model off or without boards.
 pub fn flat_board(doc: &Document) -> std::borrow::Cow<'_, Document> {
     use std::borrow::Cow;
-    let Some(id) = board(doc, noted_active(doc)) else { return Cow::Borrowed(doc) };
+    match board(doc, noted_active(doc)) {
+        Some(id) => one_board(doc, id),
+        None => Cow::Borrowed(doc),
+    }
+}
+
+/// Artboard `id` of `doc` as its own flat document (see [`flat_board`]); the document itself when
+/// that board is all there is, or `id` is no board.
+pub fn one_board(doc: &Document, id: LayerId) -> std::borrow::Cow<'_, Document> {
+    use std::borrow::Cow;
     let boards = doc.artboards();
     let loose = doc.layers.iter().any(|l| l.artboard().is_none());
     if let [(only, _, b)] = boards.as_slice()

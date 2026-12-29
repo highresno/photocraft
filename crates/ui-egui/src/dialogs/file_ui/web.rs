@@ -89,13 +89,15 @@ pub(super) type WebCache = (String, Arc<egui::TextureHandle>, Option<(usize, Opt
 fn web_pane(app: &PhotocraftApp, ui: &mut egui::Ui, size: egui::Vec2, p: Option<&Value>, f: &mut Map<String, Value>, pane: usize, frame: Option<usize>) {
     let t = Tokens::get(ui.ctx());
     let Some(st) = app.session.active() else { return };
-    let doc = st.doc.clone();
+    // fork(artboards): the active artboard, as the file is (UPSTREAM.md › Export As exports the
+    // artboard you choose).
+    let Some(doc) = crate::dialogs::hr_export_boards::active_board(app, ui.ctx()) else { return };
     let rev = st.revision;
     // A bounded proxy; navigation never recomposites or re-encodes it.
     let base = p.cloned().unwrap_or_else(|| json!({}));
     let size_sig = format!("{}|{}|{}|{}|{}", base["percent"], base["width"], base["height"], base["resample"], base["convertToSrgb"]);
     let wkey = egui::Id::unique(("web-proxy", doc.id.0, pane));
-    let proxy_sig = format!("{rev}|{frame:?}|{size_sig}");
+    let proxy_sig = format!("{rev}|{:?}|{frame:?}|{size_sig}", doc.artboards().last().map(|b| b.0)); // fork(artboards): the board
     let cached_proxy: Option<(String, WebProxy)> = ui.data(|d| d.get_temp(wkey));
     let proxy = cached_proxy.filter(|(sig, _)| sig == &proxy_sig).map(|(_, proxy)| proxy);
     let (px, w, h, ratio, source_size) = match proxy {
@@ -125,11 +127,11 @@ fn web_pane(app: &PhotocraftApp, ui: &mut egui::Ui, size: egui::Vec2, p: Option<
                 (fw * fh) / (f64::from(wd.size.width) * f64::from(wd.size.height)).max(1.0),
                 egui::vec2(fw as f32, fh as f32),
             );
-            ui.data_mut(|d| d.insert_temp(wkey, (proxy_sig, v.clone())));
+            ui.data_mut(|d| d.insert_temp(wkey, (proxy_sig.clone(), v.clone())));
             v
         }
     };
-    let sig = format!("{}|{rev}|{frame:?}|{size_sig}|{}", doc.id.0, p.map(|v| v.to_string()).unwrap_or_else(|| "original".into()));
+    let sig = format!("{}|{proxy_sig}|{}", doc.id.0, p.map(|v| v.to_string()).unwrap_or_else(|| "original".into()));
     let key = egui::Id::unique(("web-pane", doc.id.0, pane));
     let cached: Option<WebCache> = ui.data(|d| d.get_temp(key));
     let (tex, info) = match cached.filter(|c| c.0 == sig) {
@@ -137,7 +139,7 @@ fn web_pane(app: &PhotocraftApp, ui: &mut egui::Ui, size: egui::Vec2, p: Option<
         None => {
             let (rgba, info) = match p {
                 None => (px.iter().flat_map(|q| q.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)).collect::<Vec<u8>>(), None),
-                Some(p) => match web_preview::optimized(ui, key, &format!("{}|{rev}|{frame:?}|{size_sig}", doc.id.0), p, &px, w, h) {
+                Some(p) => match web_preview::optimized(ui, key, &format!("{}|{proxy_sig}", doc.id.0), p, &px, w, h) {
                     Ok((preview, bytes, colors, ext)) => (preview, Some(((bytes as f64 * ratio) as usize, colors, ext))),
                     // The error shows on the row above the panes; a label here sat beside the pane
                     // and widened the dialog (#8830).
@@ -248,7 +250,7 @@ pub(super) fn web_frame_document(doc: &photocraft_doc::Document, frame: Option<u
 /// Lay out the preview and settings without letting their content resize the dialog.
 pub(super) fn web_body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     let t = Tokens::get(ui.ctx());
-    let Some(doc) = app.session.active().map(|d| d.doc.clone()) else { return };
+    let Some(doc) = crate::dialogs::hr_export_boards::active_board(app, ui.ctx()) else { return }; // fork(artboards)
     ui.horizontal(|ui| {
         let mut view = s(f, "__view", "2up");
         for (k, l) in WEB_VIEWS {

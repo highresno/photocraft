@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 
 use photocraft_engine::export_preset_cmds::{DEFAULT_RESAMPLE, RESAMPLE, export_resample};
 
+use super::hr_export_boards as boards; // fork(artboards)
 use crate::state::DialogKind;
 use crate::theme::Tokens;
 use crate::{ExportSettings, PhotocraftApp};
@@ -91,8 +92,15 @@ fn remember(app: &mut PhotocraftApp, f: &Map<String, Value>) {
 }
 
 pub fn open(app: &mut PhotocraftApp) -> Result<u64, String> {
-    let size = app.session.active().ok_or("no document")?.doc.size;
-    open_sized(app, size.width, size.height)
+    // fork(artboards): the active artboard, and its size (UPSTREAM.md › Export As exports the
+    // artboard you choose).
+    let st = app.session.active().ok_or("no document")?;
+    let ([w, h], fields) = boards::opening(&st.doc, st.active_layer);
+    let id = open_sized(app, w, h)?;
+    if let Some(d) = app.ui.dialogs.iter_mut().find(|d| d.id == id) {
+        d.fields.extend(fields);
+    }
+    Ok(id)
 }
 
 /// The dialog with its size fields fitted to a `src_w` × `src_h` source: the document, or the
@@ -129,7 +137,7 @@ fn open_sized(app: &mut PhotocraftApp, src_w: u32, src_h: u32) -> Result<u64, St
 /// image of another shape (#8738). Unlinked, the exact pixels are the size the user asked for.
 /// A linked width this source can't reach within the Scale field's 1..=1000 % falls back to the
 /// remembered percent.
-fn fit_size(f: &mut Map<String, Value>, src_w: f64, src_h: f64) {
+pub(super) fn fit_size(f: &mut Map<String, Value>, src_w: f64, src_h: f64) {
     if s(f, "sizing") == "pixels" && f.contains_key("width") && f.contains_key("height") {
         if !f.get("lockAspect").and_then(Value::as_bool).unwrap_or(true) {
             return;
@@ -213,7 +221,7 @@ pub fn quick_export_selected_layers_png(app: &mut PhotocraftApp) -> Result<Value
         if !path.to_ascii_lowercase().ends_with(".png") {
             return Err("Quick Export as PNG writes .png files".into());
         }
-        let paths = batch_paths(&path, &docs);
+        let paths = batch_paths(&path, &docs.iter().map(|d| d.name.clone()).collect::<Vec<_>>());
         let mut exported = Vec::new();
         for (doc, path) in docs.iter().zip(paths) {
             crate::app::ensure_memory_to_save(doc, &path)?;
@@ -238,18 +246,19 @@ fn export_name(name: &str) -> String {
 
 /// The files a multi-layer export writes: the chosen path, then numbered siblings named after
 /// each layer, in the chosen path's format.
-fn batch_paths(path: &str, docs: &[Document]) -> Vec<String> {
+fn batch_paths(path: &str, names: &[String]) -> Vec<String> {
     let first = std::path::Path::new(path);
     let parent = first.parent().unwrap_or_else(|| std::path::Path::new(""));
     let stem = first.file_stem().and_then(|s| s.to_str()).unwrap_or("layers");
     let ext = first.extension().and_then(|e| e.to_str()).unwrap_or("png");
-    docs.iter()
+    names
+        .iter()
         .enumerate()
-        .map(|(i, doc)| {
+        .map(|(i, name)| {
             if i == 0 {
                 return path.to_string();
             }
-            let name = export_name(&doc.name);
+            let name = export_name(name);
             let candidate = parent.join(format!("{stem}-{}-{name}.{ext}", i + 1));
             // The first file's overwrite is handled by the Save dialog; never overwrite sibling
             // files silently on desktop. Downloads on the web are named by the browser.
@@ -270,11 +279,11 @@ fn batch_paths(path: &str, docs: &[Document]) -> Vec<String> {
         .collect()
 }
 
-/// The document a dialog exports: the whole image, or one layer (`__layer`).
+/// The document a dialog exports: the whole image, one artboard, or one layer (`__layer`).
 fn source_document_from(doc: Arc<Document>, f: &Map<String, Value>) -> Result<Arc<Document>, String> {
     match f.get("__layer").and_then(Value::as_u64) {
         Some(id) => photocraft_engine::layer_menu_cmds::layer_document(&doc, photocraft_doc::LayerId(id)).map(Arc::new).map_err(|e| e.to_string()),
-        None => Ok(doc),
+        None => Ok(boards::source(doc, f)), // fork(artboards)
     }
 }
 
@@ -485,6 +494,14 @@ fn settings(f: &Map<String, Value>) -> ExportSettings {
 /// The preview and size estimate share a single reduced document. Resizing every layer twice is
 /// especially expensive for layered PSDs, even when the canvas itself is small.
 fn preview_proxy(doc: &Document, f: &Map<String, Value>, source_profile: &Profile) -> Result<Document, String> {
+    // fork(artboards): a big picture is flattened small first, not every layer resized.
+    if !nearest(f) && boards::flattens(doc) {
+        let board = photocraft_engine::artboard_cmds::hr_model::flat_view(doc);
+        let (w, h) = export_pixels(f64::from(board.size.width), f64::from(board.size.height), f, Some(if s_fmt(f) == "ico" { 256 } else { 512 }))?;
+        let mut exact = f.clone();
+        exact.extend([("sizing".to_string(), json!("pixels")), ("width".into(), json!(w)), ("height".into(), json!(h))]);
+        return export_document(&boards::flattened(&board, w.max(h) as u32), &exact, None, source_profile);
+    }
     export_document(doc, f, Some(if s_fmt(f) == "ico" { 256 } else { 512 }), source_profile)
 }
 
@@ -622,6 +639,10 @@ fn poll_or_start_preview(
 /// The native exporter uses this same IO encoder. Keep the entire estimate off the UI thread.
 #[cfg(not(target_arch = "wasm32"))]
 fn estimate_native(doc: &Document, proxy: &Document, f: &Map<String, Value>) -> Option<u64> {
+    // fork(artboards): the flattened proxy of a big picture says nothing about a TIFF's layers.
+    if s_fmt(f) == "tif" && boards::flattens(doc) {
+        return None;
+    }
     let bytes = photocraft_io::export(proxy, &format!("estimate.{}", s_fmt(f)), &settings(f).io_options()).ok()?.bytes;
     Some(scaled_estimate(bytes.len(), doc, proxy, f))
 }
@@ -687,6 +708,10 @@ fn poll_or_start_exact_estimate(
     let fields = fields.clone();
     let started = std::thread::Builder::new().name("export-estimate".into()).spawn(move || {
         let size = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            // fork(artboards): too big for an exact size, so don't cut the board out to learn that.
+            if n(&fields, "width", 0.0) * n(&fields, "height", 0.0) > EXACT_ESTIMATE_PX {
+                return None;
+            }
             let source = source_document_from(doc.clone(), &fields).unwrap_or(doc);
             exact_estimate(&source, &fields, &source_profile)
         }))
@@ -974,7 +999,9 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
             f.insert("embedProfile".into(), json!(embed));
             ui.add_space(8.0);
             ui.label(egui::RichText::new(tl!("Image Size")).font(crate::theme::semibold(12.0)).color(t.text));
-            let (bw, bh) = (n(f, "__w", f64::from(doc.size.width)), n(f, "__h", f64::from(doc.size.height)));
+            boards::field(ui, &doc, f); // fork(artboards)
+            let [dw, dh] = hr_out_size(&doc); // fork(artboards)
+            let (bw, bh) = (n(f, "__w", dw), n(f, "__h", dh));
             size_fields(ui, f, bw, bh);
             resample_field(ui, f);
             let (w, h) = (n(f, "width", bw), n(f, "height", bh));
@@ -1005,7 +1032,7 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
                 s(f, "sizing"),
                 s(f, "resample")
             );
-            let sig = format!("{sig}:{}", source_profile.content_hash());
+            let sig = format!("{sig}:{}:{:?}", source_profile.content_hash(), boards::shown(f)); // fork(artboards): the board
             let cached: Option<CachedPreview> = ui.data(|d| d.get_temp(key));
             let preview = match cached.filter(|cached| cached.signature == sig) {
                 Some(cached) => Some(cached),
@@ -1035,7 +1062,9 @@ pub fn body(app: &mut PhotocraftApp, ui: &mut egui::Ui, f: &mut Map<String, Valu
                 let ir = egui::Rect::from_center_size(r.center(), ts * k);
                 ui.painter().image(tex.id(), ir, egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
             } else if preview.is_none() {
-                ui.put(egui::Rect::from_center_size(r.center(), egui::vec2(24.0, 24.0)), egui::Spinner::new());
+                // fork(artboards): in the accent colour (grey was invisible on the checkerboard), and
+                // painted, not placed: `put` moved the size line up over the preview.
+                egui::Spinner::new().color(t.accent).paint_at(ui, egui::Rect::from_center_size(r.center(), egui::vec2(24.0, 24.0)));
             } else {
                 ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, tl!("Preview"), egui::FontId::proportional(12.0), t.text_dim);
             }
@@ -1058,6 +1087,10 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
         let ids: Vec<_> = layers.iter().filter_map(Value::as_u64).map(photocraft_doc::LayerId).collect();
         return confirm_layers(app, f, &ids);
     }
+    // fork(artboards): All Artboards.
+    if let Some(ids) = boards::all(&app.session.active().ok_or("no document")?.doc, f) {
+        return confirm_boards(app, f, ids);
+    }
     let doc = source_document(app, f)?;
     let source_profile = effective_source_profile(app, &doc);
     let stem = doc.name.rsplit_once('.').map_or(doc.name.as_str(), |(a, _)| a).to_string();
@@ -1068,7 +1101,8 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
         let r = write_export(app, &doc, &f, &path, &source_profile)?;
         // An action being recorded keeps a whole-document export with its destination and
         // settings (#7207). A layer's export isn't recorded: its layer is this document's.
-        if !f.contains_key("__layer") {
+        // fork(artboards): nor is another artboard's than the active one, which a replay exports.
+        if !f.contains_key("__layer") && boards::is_active(&f) {
             let mut step = settings_of(&f);
             step.insert("path".into(), json!(path));
             let step = Value::Object(step);
@@ -1125,13 +1159,38 @@ fn confirm_layers(app: &mut PhotocraftApp, f: &Map<String, Value>, ids: &[photoc
     if docs.is_empty() {
         return Err("no selected layers".into());
     }
+    let names = docs.iter().map(|d| d.name.clone()).collect();
+    // fork(artboards): the file loop is shared with All Artboards.
+    write_batch(app, f, names, source_profile, move |i| docs.get(i).cloned())
+}
+
+/// fork(artboards): Export As with All Artboards: one file per board, as for several layers. Each
+/// board is cut out when its turn comes, so a big document isn't copied once per board.
+fn confirm_boards(app: &mut PhotocraftApp, f: &Map<String, Value>, ids: Vec<photocraft_doc::LayerId>) -> Result<Value, String> {
+    let doc = app.session.active().ok_or("no document")?.doc.clone();
+    let source_profile = effective_source_profile(app, &doc);
+    let names = ids.iter().map(|id| doc.layer(*id).map(|l| l.name.clone()).unwrap_or_default()).collect();
+    let f = boards::batch_settings(f);
+    write_batch(app, &f, names, source_profile, move |i| ids.get(i).map(|id| photocraft_engine::artboard_cmds::hr_canvas::one_board(&doc, *id).into_owned()))
+}
+
+/// Asks for a destination once, then writes `make(i)` for each of `names` with the settings `f`.
+fn write_batch(
+    app: &mut PhotocraftApp,
+    f: &Map<String, Value>,
+    names: Vec<String>,
+    source_profile: Arc<Profile>,
+    make: impl Fn(usize) -> Option<Document> + 'static,
+) -> Result<Value, String> {
+    let st = app.session.active().ok_or("no document")?;
     let stem = st.doc.name.rsplit_once('.').map_or(st.doc.name.as_str(), |(a, _)| a);
     let suggested = format!("{}.{}", export_name(stem), s_fmt(f));
     let (f, settings) = (f.clone(), settings(f));
     app.pick_export(&suggested, move |app, path| {
         let mut exported = Vec::new();
-        for (doc, path) in docs.iter().zip(batch_paths(&path, &docs)) {
-            let out = export_document(doc, &f, None, &source_profile)?;
+        for (i, path) in batch_paths(&path, &names).into_iter().enumerate() {
+            let doc = make(i).ok_or("nothing to export")?;
+            let out = export_document(&doc, &f, None, &source_profile)?;
             crate::app::ensure_memory_to_save(&out, &path)?;
             let export = app.services.export.as_ref().ok_or("no exporter configured")?;
             let (bytes, warnings) = export(&out, &path, &settings)?;
@@ -1193,7 +1252,6 @@ mod tests;
 #[cfg(all(test, unix))]
 mod batch_name_tests {
     use super::*;
-    use photocraft_doc::{ColorMode, SampleType, Size};
 
     #[test]
     fn a_planted_symlink_makes_a_batch_name_taken() {
@@ -1203,8 +1261,7 @@ mod batch_name_tests {
         let planted = dir.join("x-2-a.png");
         let _ = std::fs::remove_file(&planted);
         std::os::unix::fs::symlink(dir.join("victim"), &planted).unwrap();
-        let doc = Document::new("a", Size::new(2, 2), ColorMode::Rgb, SampleType::U8);
-        let paths = batch_paths(dir.join("x.png").to_str().unwrap(), &[doc.clone(), doc]);
+        let paths = batch_paths(dir.join("x.png").to_str().unwrap(), &["a".to_string(), "a".to_string()]);
         assert_ne!(paths[1], planted.to_str().unwrap());
         std::fs::remove_file(&planted).unwrap();
     }

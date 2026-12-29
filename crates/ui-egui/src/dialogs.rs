@@ -1449,6 +1449,7 @@ pub mod duplicate_layer_ui;
 pub mod edit_history;
 pub mod equalize_ui;
 pub mod export_dialog;
+pub(crate) mod hr_export_boards; // fork(artboards): UPSTREAM.md › Export As exports the artboard you choose
 pub mod file_ui;
 pub mod fill_ui;
 pub mod filter_dialog;
