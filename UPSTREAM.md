@@ -120,6 +120,8 @@ asks for a round.
   also after a restart. Tabs that don't fit go into a » menu; beside the tool options they take at
   most 45 % of the bar.
 - Differs from Create: Delete… asks first (a deleted layout can't be brought back).
+- 2026-12-29: going from an upstream preset (Painting, run by command) to Default shows Default's own
+  panels; the preset's used to be kept as unsaved changes to Default.
 - Why: Magnus wants to reach another layout in one click.
 - Files: `crates/ui-egui/src/panels/hr_layout_tabs.rs` (new, look and gestures), `menus/hr_layouts.rs`
   (new: order, switching, unsaved panels), `menus/workspace_ui.rs` (`panels_value`, `apply_value`

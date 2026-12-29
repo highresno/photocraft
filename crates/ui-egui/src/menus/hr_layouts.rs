@@ -77,7 +77,11 @@ pub(crate) fn switch(app: &mut PhotocraftApp, key: &str) {
         return;
     }
     let from = current(app);
-    if edited(app) {
+    if from == key {
+        // From an upstream preset, which reads as Default, to Default itself: the preset's panels
+        // are not changes to Default.
+        app.ui.panels.hr_layout_live.remove(&from);
+    } else if edited(app) {
         let left = ws::panels_value(app);
         app.ui.panels.hr_layout_live.insert(from, left);
     } else {
