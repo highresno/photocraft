@@ -267,6 +267,12 @@ pub fn flat_board(doc: &Document) -> std::borrow::Cow<'_, Document> {
     }
 }
 
+/// Whether a flat file of `doc` leaves artboards out ([`flat_board`] writes only the active one),
+/// so it can never be the document's own file.
+pub fn flat_drops_boards(doc: &Document) -> bool {
+    enabled() && doc.artboards().len() > 1
+}
+
 /// Artboard `id` of `doc` as its own flat document (see [`flat_board`]); the document itself when
 /// that board is all there is, or `id` is no board.
 pub fn one_board(doc: &Document, id: LayerId) -> std::borrow::Cow<'_, Document> {
