@@ -62,6 +62,14 @@ fn fork_alt_alone_leaves_the_menu_bar_alone() {
     assert!(is_open(&h.ctx), "Alt+F still opens File");
 }
 
+/// fork(menus-prompts): the menus are in the app icon.
+fn open_help(h: &mut Harness<'static, PhotocraftApp>) {
+    h.get_by_label("Menu").click();
+    h.run_steps(4);
+    h.get_by_label("Help").click();
+    h.run_steps(4);
+}
+
 fn key(h: &mut Harness<'static, PhotocraftApp>, k: egui::Key) {
     h.key_press(k);
     h.run_steps(3);
@@ -465,8 +473,7 @@ fn a_command_shortcut_runs_from_the_help_search_field() {
     h.run_steps(4);
     h.state_mut().run("select.all", json!({})).unwrap();
     h.state_mut().run("select.deselect", json!({})).unwrap();
-    h.get_by_label("Help").click();
-    h.run_steps(4);
+    open_help(&mut h);
     let field = egui::Id::unique("help-menu-search").with("field");
     assert!(is_open(&h.ctx) && h.ctx.memory(|m| m.focused()) == Some(field), "Help is open with its field focused");
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -498,8 +505,7 @@ fn an_alt_modified_letter_shortcut_runs_from_the_help_search_field() {
         app
     });
     h.run_steps(4);
-    h.get_by_label("Help").click();
-    h.run_steps(4);
+    open_help(&mut h);
     let field = egui::Id::unique("help-menu-search").with("field");
     assert!(is_open(&h.ctx) && h.ctx.memory(|m| m.focused()) == Some(field), "Help is open with its field focused");
     assert!(h.state().ui.dialogs.is_empty());
@@ -524,8 +530,7 @@ fn undo_and_copy_shortcuts_stay_with_the_help_search_field() {
     h.run_steps(4);
     h.state_mut().run("select.all", json!({})).unwrap();
     let steps = h.state().session.active().unwrap().history.past_len();
-    h.get_by_label("Help").click();
-    h.run_steps(4);
+    open_help(&mut h);
     let field = egui::Id::unique("help-menu-search").with("field");
     assert!(is_open(&h.ctx) && h.ctx.memory(|m| m.focused()) == Some(field), "Help is open with its field focused");
     for k in [egui::Key::Z, egui::Key::C] {

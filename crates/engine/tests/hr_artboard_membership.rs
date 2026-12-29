@@ -317,7 +317,9 @@ fn no_new_feature_measures_the_hidden_canvas() {
     // the shape box of Vector layers clipped to storage (two places) and the AE export's board for a
     // document without artboards (its canvas). 470 since 2026-12-25: PSD export of effects (the file
     // holds the whole storage area), its tests, 32-bit Smart Object sources and Reveal All.
-    const BASELINE: usize = 470;
+    // 475 since 2026-12-29: AI Upscale enlarges the whole document (its new size, the resize and the
+    // preview's limits; the dialog's size and starting point follow the active artboard).
+    const BASELINE: usize = 475;
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut n = 0;
     let mut stack = vec![root.join("engine/src"), root.join("ui-egui/src")];

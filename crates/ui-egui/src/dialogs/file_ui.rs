@@ -367,6 +367,7 @@ mod web_playback_tests {
     }
 
     #[test]
+    #[ignore = "fork(smart-objects-io): previews frames of an animated document; Imagine opens every document as a still (UPSTREAM.md › No animation)"]
     fn frame_previews_preserve_source_and_match_colors_across_depths() {
         for depth in [8, 16, 32] {
             let app = animated_app(depth);
@@ -385,6 +386,7 @@ mod web_playback_tests {
     }
 
     #[test]
+    #[ignore = "fork(smart-objects-io): previews frames of an animated document; Imagine opens every document as a still (UPSTREAM.md › No animation)"]
     fn four_up_caches_follow_the_local_frame() {
         let mut app = animated_app(8);
         let doc_id = app.session.active().unwrap().doc.id.0;
@@ -405,6 +407,7 @@ mod web_playback_tests {
         }
     }
     #[test]
+    #[ignore = "fork(smart-objects-io): previews frames of an animated document; Imagine opens every document as a still (UPSTREAM.md › No animation)"]
     fn playback_refreshes_indexed_frames_without_resetting_palette_or_navigation() {
         let mut app = animated_app(8);
         let doc_id = app.session.active().unwrap().doc.id.0;
@@ -460,6 +463,7 @@ mod web_playback_tests {
     }
 
     #[test]
+    #[ignore = "fork(smart-objects-io): previews frames of an animated document; Imagine opens every document as a still (UPSTREAM.md › No animation)"]
     fn preview_keeps_current_frame_edits_without_storing_into_source() {
         let mut app = animated_app(8);
         app.run("edit.fill", json!({"color":"#ffff00"})).unwrap();
@@ -473,6 +477,7 @@ mod web_playback_tests {
     }
 
     #[test]
+    #[ignore = "fork(smart-objects-io): previews frames of an animated document; Imagine opens every document as a still (UPSTREAM.md › No animation)"]
     fn optimized_gif_preview_matches_each_frame_at_every_depth() {
         let settings = WebSettings::from_params(&json!({"format":"gif","colors":16}), "preview").unwrap();
         for depth in [8, 16, 32] {

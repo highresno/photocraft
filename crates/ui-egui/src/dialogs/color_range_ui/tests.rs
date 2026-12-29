@@ -521,6 +521,9 @@ fn opens_and_previews_in_the_full_app_without_a_gpu() {
     });
     h.run_steps(6);
     assert!(h.state().gpu.is_none(), "the CPU canvas");
+    // fork(menus-prompts): the menus are in the app icon.
+    h.get_by_label("Menu").click();
+    h.run_steps(4);
     h.get_all_by_label("Select").next().expect("the Select menu").click();
     h.run_steps(3);
     h.get_by_label("Color Range…").click();

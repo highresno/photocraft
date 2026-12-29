@@ -231,7 +231,8 @@ fn caption_buttons_take_the_right_end_and_nothing_overlaps_them() {
         assert!(close.height() >= 31.0 && [min, max, close].iter().all(|r| r.width() == BUTTON_WIDTH));
         assert_eq!((min.right(), max.right()), (max.left(), close.left()));
         let widgets = w.bar_widgets();
-        assert!(widgets.len() >= 10, "menus, search, theme, workspace: {widgets:?}");
+        // fork(menus-prompts): the menus are in the app icon.
+        assert!(widgets.len() >= 3, "the app icon, Pixel and Vector: {widgets:?}");
         for a in &widgets {
             assert!(a.right() <= min.left(), "{a:?} runs into the caption buttons at {width}");
         }
@@ -320,10 +321,11 @@ fn empty_bar_space_drags_and_double_click_maximizes() {
     let mut cmds = w.click(empty);
     cmds.extend(w.click(empty));
     assert!(cmds.contains(&ViewportCommand::Maximized(false)), "{cmds:?}");
-    // Widgets keep their clicks: dragging from a menu title doesn't move the window.
-    let file = texts(&w.frame(vec![])).into_iter().find(|(t, _)| t == "File").map(|(_, r)| r.center());
-    let file = file.expect("the File menu title");
-    let cmds = w.gesture(&[file, file + vec2(12.0, 4.0), file + vec2(30.0, 8.0)]);
+    // Widgets keep their clicks: dragging from the app icon (fork(menus-prompts): it holds the menus)
+    // doesn't move the window.
+    w.frame(vec![]);
+    let icon = crate::brand::mark_rect(&w.ctx).expect("the app icon").center();
+    let cmds = w.gesture(&[icon, icon + vec2(12.0, 4.0), icon + vec2(30.0, 8.0)]);
     assert!(!cmds.iter().any(|c| matches!(c, ViewportCommand::StartDrag)), "{cmds:?}");
 }
 
