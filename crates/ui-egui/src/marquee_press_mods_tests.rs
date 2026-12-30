@@ -22,6 +22,8 @@ fn harness_with_step_dt(tool: Tool, step_dt: f32) -> Harness<'static, Photocraft
     app.run("file.new", json!({"width": 800, "height": 600})).unwrap();
     app.sync_views();
     app.ui.extras.rulers = false;
+    // fork(guides-fields-text): the canvas pill shows the document size in px too; only the readout counts here.
+    app.ui.panels.status_bar = false;
     app.ui.tool = tool;
     let mut h = Harness::builder().with_size(vec2(1100.0, 800.0)).with_step_dt(step_dt).build_ui_state(
         |ui, app: &mut PhotocraftApp| {

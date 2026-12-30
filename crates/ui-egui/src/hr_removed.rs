@@ -59,6 +59,10 @@ mod tests {
     fn no_menu_or_toolbar_shows_a_removed_tool() {
         let app = crate::PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
         for i in crate::menus::menu_items(&app) {
+            // "Show Measurements in Pixels" is the px/mm switch, not a measurement tool.
+            if crate::hr_units::from_command(&i.id).is_some() {
+                continue;
+            }
             let l = i.label.to_lowercase();
             assert!(!l.contains("video") && !l.contains("timeline"), "{} is back in the menus", i.id);
             assert!(!l.contains("slice") && !l.contains("measurement") && !l.contains("count tool"), "{} is back in the menus", i.id);

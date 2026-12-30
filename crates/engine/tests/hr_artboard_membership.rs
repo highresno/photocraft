@@ -402,7 +402,7 @@ fn a_smaller_artboard_is_the_size_of_its_png() {
     s.execute("file.new", json!({"width": 100, "height": 80, "artboard": true, "background": "white"})).unwrap();
     s.execute("image.canvasSize", json!({"width": 60, "height": 40})).unwrap();
     let doc = &s.active().unwrap().doc;
-    let (out, _) = photocraft_engine::file_cmds::for_file(doc, "a.png");
+    let (out, _) = photocraft_engine::file_cmds::for_file(doc, "a.png", None);
     assert_eq!((out.size.width, out.size.height), (60, 40));
 }
 

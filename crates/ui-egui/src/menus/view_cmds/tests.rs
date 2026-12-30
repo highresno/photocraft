@@ -1282,9 +1282,11 @@ fn a_press_on_a_dialog_over_an_arranged_tile_keeps_the_active_document() {
     press(&mut h, other.1.intersect(menu).center());
     assert_eq!(h.state().session.active_index(), Some(active), "a press on a menu leaves the active document alone");
     // A press on the dialog and a move off it that arrive in one frame: the press decides.
+    // fork(guides-fields-text): the canvas pill lies over the bottom of the tile and takes its own presses.
+    let pill = h.ctx.memory(|m| m.area_rect(egui::Id::unique("fork-canvas-info"))).unwrap();
     let clear = [other.1.center_bottom() - egui::vec2(0.0, 20.0), other.1.right_center() - egui::vec2(20.0, 0.0)]
         .into_iter()
-        .find(|p| !dialog.contains(*p) && !menu.contains(*p))
+        .find(|p| !dialog.contains(*p) && !menu.contains(*p) && !pill.contains(*p))
         .unwrap();
     h.event(egui::Event::PointerMoved(on_dialog));
     h.run_steps(1);
