@@ -101,7 +101,9 @@ Slug: `layers-panel` · Code tag: `fork(layers-panel)` · Last reviewed: 2026-12
     tint, Controls eye column, lock click/menu, kind label, rename, middle-click, name match.
   - `panels/layer_row_ui.rs` - lock slot and drawing, Kind/BlendIcon indicators, frameless rename.
   - `panels/layer_tree_ui.rs` - `paint_disclosure` shared by groups and effects.
-  - `panels/layers_empty_menu.rs` - Add menu first, thumbnails submenu, no clip choices.
+  - `panels/layers_empty_menu.rs` - Add menu first (with Merged Copy and Merged Copy as
+    Smart Layer), thumbnails submenu, no clip choices.
+  - engine `cmd/hr_merged_copy.rs` (`layer.mergedCopySmart`), `cmd/stamp_cmds.rs` (`"place":"top"`).
   - `panels/properties.rs` - `hr_props_blend::controls` call.
   - `app/thumbs.rs` - cover-cropped layer and mask thumbnails.
   - `dialogs/solid_fill_ui.rs`, `tools/gradient_ui.rs` - fill thumbnails fill the square.

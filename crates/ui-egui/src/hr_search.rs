@@ -78,6 +78,7 @@ const PLACES: &[(&str, &[&str])] = &[
     ("layer.liveEffects.look", &["Effects", "Looks"]), // fork(live-effects): New Look (UPSTREAM.md › Looks)
     ("image.generative", &["Contextual Task Bar"]),
     ("layer.setShy", &["Layers"]),
+    ("layer.mergedCopySmart", &["Layers"]),
     ("layer.lockOthers", &["Layers"]), // ⌥-click a row's padlock
     ("layer.hrLinkedDuplicate", &["Layers"]),
     ("layer.hrUnlinkShape", &["Layers"]),

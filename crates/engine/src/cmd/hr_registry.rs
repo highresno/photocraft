@@ -14,6 +14,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
     v.extend(crate::path_edit_cmds::hr_cut_specs()); // Scissors
     v.extend(crate::path_edit_cmds::hr_join_specs()); // Join, Cut at Selected Anchor Points
     v.extend(super::hr_shy_cmds::specs()); // shy layers
+    v.extend(super::hr_merged_copy::specs()); // Merged Copy as Smart Layer
     v.extend(super::hr_lock_cmds::specs()); // Unlock All Layers, Lock Others
     v.extend(crate::fx_layer_cmds::specs()); // effect layers
     v.extend(super::hr_pathfinder_cmds::specs()); // Pathfinder

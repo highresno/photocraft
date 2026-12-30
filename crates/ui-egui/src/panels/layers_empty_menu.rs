@@ -32,25 +32,30 @@ pub(super) fn show_thumbnail(app: &mut PhotocraftApp, ui: &mut egui::Ui, layer: 
     show(app, ui);
 }
 
-/// fork(layers-panel): the empty-area menu leads with adding layers (new layer, group, Adjustment Layer, the
+/// fork(layers-panel): the empty-area menu leads with adding layers (new layer, group, the two merged copies, Adjustment Layer, the
 /// fill layers, the same list as the footer's button); the thumbnail settings sit
 /// in a Thumbnails submenu at the bottom.
 pub(super) fn show_empty(app: &mut PhotocraftApp, ui: &mut egui::Ui, actions: &mut Vec<(String, serde_json::Value)>) {
     ui.set_min_width(190.0);
-    let mut item = |ui: &mut egui::Ui, label: &str, id: &str| {
+    let mut item = |ui: &mut egui::Ui, label: &str, id: &str, params: serde_json::Value| {
         if ui.button(label).clicked() {
-            actions.push((id.to_string(), json!({})));
+            actions.push((id.to_string(), params));
             ui.close();
         }
     };
-    item(ui, tl!("New Layer"), "layer.new.layer");
-    item(ui, tl!("New Group"), "layer.new.group");
+    item(ui, tl!("New Layer"), "layer.new.layer", json!({}));
+    item(ui, tl!("New Group"), "layer.new.group", json!({}));
     ui.separator();
-    item(ui, "Adjustment Layer", photocraft_engine::fx_layer_cmds::NEW);
+    // Everything in the stack as one layer on top; the layers below stay. "Stamp Visible" shows
+    // as Merged Copy (hr_labels.rs).
+    item(ui, tl!("Stamp Visible"), "layer.stampVisible", json!({"place": "top"}));
+    item(ui, tl!("Merged Copy as Smart Layer"), photocraft_engine::hr_merged_copy::MERGED_SMART, json!({}));
     ui.separator();
-    item(ui, tl!("Solid Color…"), "layer.newFillLayer.solidColor");
-    item(ui, tl!("Gradient…"), "layer.newFillLayer.gradient");
-    item(ui, tl!("Pattern…"), "layer.newFillLayer.pattern");
+    item(ui, "Adjustment Layer", photocraft_engine::fx_layer_cmds::NEW, json!({}));
+    ui.separator();
+    item(ui, tl!("Solid Color…"), "layer.newFillLayer.solidColor", json!({}));
+    item(ui, tl!("Gradient…"), "layer.newFillLayer.gradient", json!({}));
+    item(ui, tl!("Pattern…"), "layer.newFillLayer.pattern", json!({}));
     ui.separator();
     ui.menu_button(tl!("Thumbnails"), |ui| show(app, ui));
 }

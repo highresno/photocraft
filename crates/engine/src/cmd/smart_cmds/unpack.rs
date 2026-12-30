@@ -173,6 +173,15 @@ pub(super) fn convert_to_layers(s: &mut Session, p: &Value) -> Result<Value> {
     let sm = smart(doc, id)?;
     let mut layers = contents(s, doc, sm, intent, bpc)?;
     place(s, doc, sm, &mut layers)?;
+    // fork(smart-objects-io): contents copied from layers still in the document (Merged Copy as
+    // Smart Layer) come back under ids already in use; those get fresh ones.
+    let taken: std::collections::HashSet<LayerId> = doc.walk().into_iter().map(|(_, _, l)| l.id).collect();
+    crate::image_cmds::for_each_layer(&mut layers, &mut |l| {
+        if taken.contains(&l.id) {
+            l.id = LayerId::fresh();
+            l.psd_id = None;
+        }
+    });
     let (group, fx) = unpacked(doc, so, sm, layers);
     let (group_id, fx_id) = (group.id, fx.as_ref().map(|l| l.id));
     s.edit("Convert to Layers", |doc, active| {

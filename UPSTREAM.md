@@ -40,6 +40,22 @@ asks for a round.
 
 ## Local changes
 
+### Merged Copy in the Layers menu (since 2026-12-30)
+- Area: [docs/fork/layers-panel.md](docs/fork/layers-panel.md)
+- What: the right-click menu under the layers has, below New Group, **Merged Copy** (everything
+  visible as one new pixel layer) and **Merged Copy as Smart Layer** (copies of every layer inside
+  one Smart Object, hidden ones too, still hidden). Both land on top of the whole stack, are one
+  undo step and leave the layers below as they are. Stamp Visible is now called Merged Copy
+  everywhere; its shortcut (Ctrl+Alt+Shift+E) still puts the copy above the active layer.
+- Why: Magnus (2026-12-30) wants a merged copy without losing the layers, flat or editable.
+- Files: `crates/engine/src/cmd/hr_merged_copy.rs` (new, `layer.mergedCopySmart`),
+  `cmd/stamp_cmds.rs` (`"place":"top"`, `need_visible`), `cmd/smart_cmds/unpack.rs` (Convert to
+  Layers gives ids already in the document fresh ones), `cmd/hr_registry.rs`, `cmd.rs`, `lib.rs`;
+  `crates/ui-egui/src/panels/layers_empty_menu.rs`, `hr_labels.rs`, `hr_search.rs`, test in
+  `layers_empty_area_menu_tests.rs`.
+- On sync: keep the `place` branch in `stamp_visible`; the smart one uses upstream's
+  `layers_to_smart` unchanged.
+
 ### PDF Options (since 2026-12-29)
 - Area: [docs/fork/guides-fields-text.md](docs/fork/guides-fields-text.md)
 - What: Save As, Save a Copy and Artboards to PDF open one window before writing a PDF.

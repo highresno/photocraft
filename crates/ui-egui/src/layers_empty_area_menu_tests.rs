@@ -236,3 +236,27 @@ fn with_no_row_shown_by_the_filter_the_right_click_still_opens_the_menu() {
     open_menu(&mut h);
     assert!(menu_open(&h), "the empty list's right-click opens the menu");
 }
+
+/// fork(layers-panel): both merged copies sit under New Group and add one layer on top of the
+/// stack, whichever layer is active (UPSTREAM.md › Merged Copy in the Layers menu).
+#[test]
+fn the_merged_copies_add_one_layer_on_top() {
+    for (label, smart) in [("Merged Copy", false), ("Merged Copy as Smart Layer", true)] {
+        let mut h = panel(true);
+        let fill = h.state_mut().run("edit.fill", json!({"color": "#0000ff"}));
+        assert!(fill.is_ok(), "{fill:?}");
+        let before = h.state().session.active().unwrap().doc.layers.clone();
+        h.state_mut().run("layer.select", json!({"layer": before[0].id.0})).unwrap();
+        h.run_steps(2);
+        let p = empty_point(&h);
+        click(&mut h, p, PointerButton::Secondary);
+        let y = |h: &Harness<'static, PhotocraftApp>, l: &str| h.get_by_label(l).rect().top();
+        assert!(y(&h, "New Group") < y(&h, "Merged Copy") && y(&h, "Merged Copy") < y(&h, "Merged Copy as Smart Layer"));
+        assert!(y(&h, "Merged Copy as Smart Layer") < y(&h, "Solid Color…"));
+        pick(&mut h, label);
+        let layers = &h.state().session.active().unwrap().doc.layers;
+        assert_eq!(layers.len(), before.len() + 1, "{label}: {}", h.state().ui.status);
+        assert_eq!(layers[..before.len()], before[..], "{label}: the originals stay");
+        assert_eq!(matches!(layers.last().unwrap().content, photocraft_doc::LayerContent::Smart(_)), smart);
+    }
+}

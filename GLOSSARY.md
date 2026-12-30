@@ -52,6 +52,7 @@ Columns: **UI name** (what Magnus sees) | **Code name** (types, modules, command
 | Adjustments (Effects › Pixel group: Curves, Levels …) | `image.adjustments.*` live effects | `crates/ui-egui/src/menus/hr_adjust_menu.rs` | Image › Adjustments (gone 2026-12-17) |
 | Adjustment layer (Photoshop kind) | `LayerContent::Adjustment` (only while a file opens and in PSD saves; opened ones become Adjustment Layers, `hr_adjust_layers`) | `crates/doc` | Curves Layer, Levels Layer … (gone 2026-12-17) |
 | Smart Object | `LayerContent::Smart` | `crates/doc` | kind chip SMO |
+| Merged Copy, Merged Copy as Smart Layer | `layer.stampVisible`, `layer.mergedCopySmart` | `crates/engine/src/cmd/stamp_cmds.rs`, `hr_merged_copy.rs` | Photoshop: Stamp Visible; new 2026-12-30 |
 | Transform panel (Position, Rotation, Scale, Size, Pivot) | `window.panel.transform`, `layer.hrPlace`, `cmd/hr_placement.rs` | Window › Transform, `panels/hr_transform_panel.rs` | Blender: N panel › Transform (Location, Dimensions); AE: Anchor Point; was Properties › Transform until 2026-12-17 |
 | Pivot | `hrphoto:pivot` (pixel layers), the stored pose's position (others) | Transform panel, `hr_placement` | Blender: Origin; AE: Anchor Point |
 | Reset Transform (also for images) | `layer.smartObjects.resetTransform`, `hr_orient_cmds` | Transform panel, right-click, Layer › Smart Objects | search: Reset Image, Reset Rotation |

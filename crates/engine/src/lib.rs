@@ -110,6 +110,7 @@ pub use cmd::fill_key_cmds;
 pub use cmd::float_cmds;
 pub use cmd::font_library_cmds;
 pub use cmd::frame_cmds;
+pub use cmd::hr_merged_copy; // fork(layers-panel): Merged Copy as Smart Layer
 pub use cmd::fx_layer_cmds; // fork(live-effects): effect layers
 pub use cmd::fx_view_cmds;
 pub use cmd::fx_visibility_cmds;

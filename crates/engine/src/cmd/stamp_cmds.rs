@@ -29,7 +29,7 @@ fn has_layer(s: &Session) -> std::result::Result<(), String> {
     st.active_layer.filter(|id| st.doc.layer(*id).is_some()).map(|_| ()).ok_or_else(|| "no active layer".into())
 }
 
-fn object(p: &Value, cmd: &str) -> Result<()> {
+pub(super) fn object(p: &Value, cmd: &str) -> Result<()> {
     match p {
         Value::Object(_) | Value::Null => Ok(()),
         _ => Err(EngineError::BadParams { cmd: cmd.into(), msg: "expected an object".into() }),
@@ -51,7 +51,7 @@ fn stamp_layer(doc: &Document, name: String) -> Result<Layer> {
 }
 
 /// Make `id` the only selected layer and the active one.
-fn select_only(s: &mut Session, id: LayerId) {
+pub(super) fn select_only(s: &mut Session, id: LayerId) {
     if let Some(st) = s.active_mut() {
         st.selected_layers = vec![id];
         st.active_layer = Some(id);
@@ -60,11 +60,31 @@ fn select_only(s: &mut Session, id: LayerId) {
     }
 }
 
+/// Refuses a document with no visible layer.
+pub(super) fn need_visible(doc: &Document) -> Result<()> {
+    if doc.walk().iter().any(|(path, _, l)| !l.is_group() && (1..=path.len()).all(|n| doc.layer_at(&path[..n]).is_some_and(|a| a.visible))) {
+        Ok(())
+    } else {
+        Err(EngineError::Other("there are no visible layers to stamp".into()))
+    }
+}
+
 fn stamp_visible(s: &mut Session, p: &Value) -> Result<Value> {
     object(p, "layer.stampVisible")?;
+    // fork(layers-panel): Merged Copy in the Layers menu puts the copy on top of the whole stack
+    // (UPSTREAM.md › Merged Copy in the Layers menu).
+    let top = match p.get("place") {
+        None | Some(Value::Null) => false,
+        Some(v) if v.as_str() == Some("top") => true,
+        Some(_) => return Err(EngineError::BadParams { cmd: "layer.stampVisible".into(), msg: "`place` must be \"top\"".into() }),
+    };
     let id = s.edit("Stamp Visible", |doc, active| {
-        if !doc.walk().iter().any(|(path, _, l)| !l.is_group() && (1..=path.len()).all(|n| doc.layer_at(&path[..n]).is_some_and(|a| a.visible))) {
-            return Err(EngineError::Other("there are no visible layers to stamp".into()));
+        need_visible(doc)?;
+        if top {
+            let layer = stamp_layer(doc, doc.next_layer_name(super::hr_merged_copy::NAME))?;
+            let id = crate::layer_place::insert_new(doc, None, layer, crate::layer_place::Place::Above);
+            *active = Some(id);
+            return Ok(id);
         }
         // Like Photoshop, an empty pixel layer that is active (Layer > New > Layer, then Stamp
         // Visible, as recorded actions do) takes the stamp itself instead of getting a second layer.
@@ -176,7 +196,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Stamp Visible",
             menu: &[],
             shortcut: Some("Cmd+Alt+Shift+E"),
-            params: r##"{} → {layer} (visible layers merged into a new layer above the active one, or into the active one if it is an empty pixel layer)"##,
+            params: r##"{"place":"top"?} → {layer} (visible layers merged into a new layer above the active one, or into the active one if it is an empty pixel layer; place top: always a new layer on top of the stack)"##,
             enabled: has_doc,
             journal: true,
             run: stamp_visible,

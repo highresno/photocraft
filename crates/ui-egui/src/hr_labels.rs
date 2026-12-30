@@ -100,7 +100,9 @@ pub(crate) const FEATURES: &[Feature] = &[
     aka("channel.new", &["New Alpha Channel", "Alpha Channel"]),
     aka("layerComp.new", &["New Comp"]),
     aka("layer.showOnly", &["Solo", "Isolate Layer", "Hide Others"]),
-    aka("layer.stampVisible", &["Merge Visible to New Layer", "Merged Copy"]),
+    // fork(layers-panel): UPSTREAM.md › Merged Copy in the Layers menu
+    named("layer.stampVisible", "Merged Copy", &["Stamp Visible", "Merge Visible to New Layer", "New Layer from Visible"]),
+    aka("layer.mergedCopySmart", &["Merged Copy as Smart Object", "Stamp Visible as Smart Object", "Merge to Smart Object", "Copy All Layers to Smart Object"]),
     // Effects (UPSTREAM.md › Live Effects)
     named("layer.smartFilter.blendingOptions", "Effect Blending Options…", &["Smart Filter Blending Options"]),
     aka("layer.layerStyle.blendingOptions", &["Layer Style", "Layer Effects", "fx"]),
